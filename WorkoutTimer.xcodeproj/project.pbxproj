@@ -62,10 +62,18 @@
 		EFDCB0FF4EC3DF3C26404793 /* WorkoutSummaryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BC0385396CA0989DC979712 /* WorkoutSummaryView.swift */; };
 		F69860CE6F8C05E818EB17D3 /* HapticService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD434AD686CA9B1E19061636 /* HapticService.swift */; };
 		E8F9A0B1C2D3E4F5A6B7C8D9 /* SlideToFinishButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9A0B1C2D3E4F5A6B7C8D9E0 /* SlideToFinishButton.swift */; };
+		AE8910000000000000000004 /* WorkoutRepeatUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE8910000000000000000003 /* WorkoutRepeatUITests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
 		CE443B3C47ADC0559F5D21DE /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0747348ABA4DBB245A962507 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 6439CF22188FA14BBD363342;
+			remoteInfo = WorkoutTimer;
+		};
+		AE891000000000000000000A /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 0747348ABA4DBB245A962507 /* Project object */;
 			proxyType = 1;
@@ -145,6 +153,8 @@
 		AA18B2C3D4E5F6A7B8C9D0E1 /* TimerViewModelExtendedTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerViewModelExtendedTests.swift; sourceTree = "<group>"; };
 		AA19B2C3D4E5F6A7B8C9D0E1 /* TimerDurationBugTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerDurationBugTests.swift; sourceTree = "<group>"; };
 		AA1AB2C3D4E5F6A7B8C9D0E1 /* PropertyCheckTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PropertyCheckTests.swift; sourceTree = "<group>"; };
+		AE8910000000000000000003 /* WorkoutRepeatUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WorkoutRepeatUITests.swift; path = UITests/WorkoutRepeatUITests.swift; sourceTree = "<group>"; };
+		AE8910000000000000000002 /* WorkoutTimerSmokeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = WorkoutTimerSmokeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -236,6 +246,7 @@
 			isa = PBXGroup;
 			children = (
 				E82314D1AED0D888F3B525CC /* DomainTests */,
+				AE8910000000000000000003 /* WorkoutRepeatUITests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -357,6 +368,7 @@
 			children = (
 				7BCCADA3021C07D12E775CB5 /* WorkoutTimer.app */,
 				195F9293022CEE80C9E8D0C0 /* WorkoutTimerTests.xctest */,
+				AE8910000000000000000002 /* WorkoutTimerSmokeTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -504,6 +516,22 @@
 			productReference = 195F9293022CEE80C9E8D0C0 /* WorkoutTimerTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		AE8910000000000000000001 /* WorkoutTimerSmokeTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AE8910000000000000000006 /* Build configuration list for PBXNativeTarget "WorkoutTimerSmokeTests" */;
+			buildPhases = (
+				AE8910000000000000000005 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				AE8910000000000000000009 /* PBXTargetDependency */,
+			);
+			name = WorkoutTimerSmokeTests;
+			productName = WorkoutTimerSmokeTests;
+			productReference = AE8910000000000000000002 /* WorkoutTimerSmokeTests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -518,6 +546,10 @@
 						CreatedOnToolsVersion = 15.0;
 					};
 					BA128F9D3C0D15FFB32AEEA8 = {
+						CreatedOnToolsVersion = 15.0;
+						TestTargetID = 6439CF22188FA14BBD363342;
+					};
+					AE8910000000000000000001 = {
 						CreatedOnToolsVersion = 15.0;
 						TestTargetID = 6439CF22188FA14BBD363342;
 					};
@@ -538,6 +570,7 @@
 			targets = (
 				6439CF22188FA14BBD363342 /* WorkoutTimer */,
 				BA128F9D3C0D15FFB32AEEA8 /* WorkoutTimerTests */,
+				AE8910000000000000000001 /* WorkoutTimerSmokeTests */,
 			);
 		};
 /* End PBXProject section */
@@ -629,6 +662,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AE8910000000000000000005 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AE8910000000000000000004 /* WorkoutRepeatUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -636,6 +677,11 @@
 			isa = PBXTargetDependency;
 			target = 6439CF22188FA14BBD363342 /* WorkoutTimer */;
 			targetProxy = CE443B3C47ADC0559F5D21DE /* PBXContainerItemProxy */;
+		};
+		AE8910000000000000000009 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 6439CF22188FA14BBD363342 /* WorkoutTimer */;
+			targetProxy = AE891000000000000000000A /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -860,6 +906,34 @@
 			};
 			name = Release;
 		};
+		AE8910000000000000000007 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.foursummits.RxTimer.SmokeTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = WorkoutTimer;
+			};
+			name = Debug;
+		};
+		AE8910000000000000000008 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.foursummits.RxTimer.SmokeTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = WorkoutTimer;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -886,6 +960,15 @@
 			buildConfigurations = (
 				2B2C0CD94A9655170E2F67D7 /* Debug */,
 				FF45A35C6488A23632D6BAA0 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AE8910000000000000000006 /* Build configuration list for PBXNativeTarget "WorkoutTimerSmokeTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AE8910000000000000000007 /* Debug */,
+				AE8910000000000000000008 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

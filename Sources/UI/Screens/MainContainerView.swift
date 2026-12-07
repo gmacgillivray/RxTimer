@@ -23,10 +23,7 @@ struct MainContainerView: View {
             onWorkoutComplete: { summary in
                 pendingWorkoutSummary = summary
             },
-            onStartWorkout: { config in
-                let timer = lastWorkout.startWorkout(config)
-                navState = .activeWorkout(config, restoredState: nil, startedTimer: timer)
-            },
+            onStartWorkout: startWorkout,
             quickStartConfiguration: lastWorkout.configuration,
             onQuickStart: startLastWorkout
         )
@@ -58,9 +55,8 @@ struct MainContainerView: View {
                             navState = .home
                         },
                         onRepeat: {
-                            let config = summary.configuration
                             workoutSummary = nil
-                            navState = .activeWorkout(config, restoredState: nil)
+                            startWorkout(summary.configuration)
                         }
                     )
                 }
@@ -74,9 +70,8 @@ struct MainContainerView: View {
                     pendingWorkoutSummary = nil
                 },
                 onRepeat: {
-                    let config = summary.configuration
                     pendingWorkoutSummary = nil
-                    navState = .activeWorkout(config, restoredState: nil)
+                    startWorkout(summary.configuration)
                 }
             )
         }
@@ -113,6 +108,11 @@ struct MainContainerView: View {
                 Text("You have an unfinished \(state.configuration.timerType.displayName) workout. Would you like to resume where you left off?")
             }
         }
+    }
+
+    private func startWorkout(_ configuration: TimerConfiguration) {
+        let timer = lastWorkout.startWorkout(configuration)
+        navState = .activeWorkout(configuration, restoredState: nil, startedTimer: timer)
     }
 
     private func startLastWorkout() {
