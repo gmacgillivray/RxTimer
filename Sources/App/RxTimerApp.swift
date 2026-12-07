@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct RxTimerApp: App {
+    @Environment(\.scenePhase) private var scenePhase
     let persistenceController = PersistenceController.shared
 
     init() {
@@ -13,6 +14,17 @@ struct RxTimerApp: App {
         WindowGroup {
             MainContainerView()
                 .environment(\.managedObjectContext, persistenceController.container.viewContext)
+                .task(id: scenePhase) {
+                    guard scenePhase == .active else { return }
+                    while !Task.isCancelled {
+                        persistenceController.retryPendingWorkouts()
+                        do {
+                            try await Task.sleep(nanoseconds: 15_000_000_000)
+                        } catch {
+                            return
+                        }
+                    }
+                }
         }
     }
 

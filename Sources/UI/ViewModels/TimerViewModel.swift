@@ -325,24 +325,10 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
             setDurations: getSetDurations(),
             timestamp: workoutState.startTimestamp
         )
-        let roundSplitsForPersistence: [[PersistenceController.RoundSplitInfo]] = roundTracker.allRoundSplits.map { setRounds in
-            setRounds.map { roundData in
-                PersistenceController.RoundSplitInfo(
-                    roundNumber: roundData.roundNumber,
-                    splitTime: roundData.splitTime,
-                    cumulativeTime: roundData.cumulativeTime,
-                    timestamp: roundData.timestamp
-                )
-            }
-        }
-
         workoutState.elapsedSeconds = summary.duration
-        persistence.saveWorkout(
-            workoutState,
-            wasCompleted: summary.wasCompleted,
-            roundSplits: roundSplitsForPersistence
-        )
-        clearSavedState()
+        if persistence.saveWorkout(workoutState, wasCompleted: summary.wasCompleted, roundSplits: allRounds) {
+            clearSavedState()
+        }
         result = summary
     }
 
