@@ -23,6 +23,59 @@ final class TimerViewModelTests: XCTestCase {
         super.tearDown()
     }
 
+    func testFailedHistorySaveRetriesAfterRelaunchWithoutDuplicatingWorkout() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let pending = root.appendingPathComponent("pending")
+        let store = root.appendingPathComponent("history.sqlite")
+        let suite = "RxTimer.PendingSave.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let stateManager = WorkoutStateManager(userDefaults: defaults)
+        let config = TimerConfiguration(timerType: .forTime)
+        let secondWorkout = WorkoutState(configuration: config, elapsedSeconds: 42)
+        let summary: WorkoutSummaryData
+        do {
+            let failingStore = PersistenceController(storeURL: store, pendingDirectory: pending) {
+                throw CocoaError(.fileWriteUnknown)
+            }
+            let timer = TimerViewModel(configuration: config, stateManager: stateManager, persistence: failingStore)
+            timer.startTapped()
+            timer.skipCountdown()
+            timer.completeRound()
+            timer.completeSetTapped()
+            summary = try XCTUnwrap(timer.result)
+            XCTAssertTrue(summary.wasCompleted)
+            XCTAssertEqual(summary.roundSplits.first?.count, 1)
+            XCTAssertTrue(failingStore.fetchAllWorkouts().isEmpty)
+            XCTAssertTrue(failingStore.hasFinalizedWorkout(summary.id))
+            XCTAssertNil(stateManager.loadState())
+            XCTAssertTrue(failingStore.saveWorkout(secondWorkout, wasCompleted: false))
+            let staleSnapshot = WorkoutState(id: summary.id, configuration: config)
+            XCTAssertTrue(failingStore.saveWorkout(staleSnapshot, wasCompleted: false))
+        }
+
+        let file = pending.appendingPathComponent(summary.id.uuidString).appendingPathExtension("json")
+        let pendingData = try Data(contentsOf: file)
+        let reopened = PersistenceController(storeURL: store, pendingDirectory: pending)
+        reopened.retryPendingWorkouts()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+        try pendingData.write(to: file, options: .atomic) // Interrupted after saving history, before cleanup.
+        reopened.retryPendingWorkouts()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+
+        let history = reopened.fetchAllWorkouts()
+        XCTAssertEqual(history.count, 2)
+        XCTAssertEqual(history.filter { $0.id == summary.id }.count, 1)
+        XCTAssertEqual(history.first { $0.id == secondWorkout.id }?.totalDurationSeconds, 42)
+        let saved = try XCTUnwrap(history.first { $0.id == summary.id })
+        XCTAssertEqual(saved.id, summary.id)
+        XCTAssertEqual(saved.totalDurationSeconds, summary.duration)
+        XCTAssertEqual(saved.wasCompleted, summary.wasCompleted)
+        XCTAssertEqual(saved.roundSplitSets.first?.first?.splitTime, summary.roundSplits.first?.first?.splitTime)
+    }
+
     func testInitialState() {
         XCTAssertEqual(viewModel.timeText, "00:00")
         XCTAssertEqual(viewModel.state, .idle)

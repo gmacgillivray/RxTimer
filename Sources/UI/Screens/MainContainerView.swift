@@ -122,6 +122,10 @@ struct MainContainerView: View {
 
     private func checkForStateRestoration() {
         if let savedState = WorkoutStateManager.shared.loadState() {
+            if PersistenceController.shared.hasFinalizedWorkout(savedState.id) {
+                WorkoutStateManager.shared.clearState()
+                return
+            }
             pendingRestoredState = savedState
             showRestorePrompt = true
         }

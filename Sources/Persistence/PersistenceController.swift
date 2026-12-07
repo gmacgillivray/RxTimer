@@ -5,12 +5,34 @@ struct PersistenceController {
     private static let model = NSManagedObjectModel.mergedModel(from: [Bundle.main])!
 
     let container: NSPersistentContainer
+    private let pendingDirectory: URL
+    private let historyWriter: NSManagedObjectContext
+    private let beforeHistorySave: () throws -> Void
 
-    init(inMemory: Bool = false) {
+    private struct PendingWorkout: Codable {
+        let state: WorkoutState
+        let wasCompleted: Bool
+        let roundSplits: [[RoundSplitData]]
+        let finishedAt: Date
+    }
+
+    init(
+        inMemory: Bool = false,
+        storeURL: URL? = nil,
+        pendingDirectory: URL? = nil,
+        beforeHistorySave: @escaping () throws -> Void = {}
+    ) {
+        self.beforeHistorySave = beforeHistorySave
+        let root = inMemory ? FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            : NSPersistentContainer.defaultDirectoryURL()
+        self.pendingDirectory = pendingDirectory ?? root.appendingPathComponent("PendingWorkouts", isDirectory: true)
+
         container = NSPersistentContainer(name: "WorkoutTimer", managedObjectModel: Self.model)
 
         if inMemory {
             container.persistentStoreDescriptions.first!.type = NSInMemoryStoreType
+        } else if let storeURL {
+            container.persistentStoreDescriptions.first!.url = storeURL
         }
 
         container.loadPersistentStores { description, error in
@@ -19,26 +41,87 @@ struct PersistenceController {
             }
         }
 
+        historyWriter = container.newBackgroundContext()
         container.viewContext.automaticallyMergesChangesFromParent = true
         container.viewContext.mergePolicy = NSMergeByPropertyObjectTrumpMergePolicy
     }
 
-    // MARK: - Round Split Data Structure
-    struct RoundSplitInfo {
-        let roundNumber: Int
-        let splitTime: TimeInterval
-        let cumulativeTime: TimeInterval
-        let timestamp: Date
+    // MARK: - Finalized workouts
+
+    /// Returns true once the result is durable in the pending queue or history.
+    @discardableResult
+    func saveWorkout(_ state: WorkoutState, wasCompleted: Bool, roundSplits: [[RoundSplitData]] = []) -> Bool {
+        let pending = PendingWorkout(state: state, wasCompleted: wasCompleted, roundSplits: roundSplits, finishedAt: Date())
+        let file = pendingFile(for: state.id)
+        if FileManager.default.fileExists(atPath: file.path) { return true }
+        do {
+            try FileManager.default.createDirectory(at: pendingDirectory, withIntermediateDirectories: true)
+            try JSONEncoder().encode(pending).write(to: file, options: .atomic)
+        } catch {
+            // Keep the active snapshot if both durable stores are unavailable.
+            return writeHistory(pending)
+        }
+        flush(pending, from: file)
+        return true
     }
 
-    // MARK: - Save Workout
-    func saveWorkout(_ workoutState: WorkoutState, wasCompleted: Bool, roundSplits: [[RoundSplitInfo]] = []) {
-        let context = container.viewContext
+    func retryPendingWorkouts() {
+        let files = (try? FileManager.default.contentsOfDirectory(at: pendingDirectory, includingPropertiesForKeys: nil)) ?? []
+        for file in files where file.pathExtension == "json" {
+            do {
+                let pending = try JSONDecoder().decode(PendingWorkout.self, from: Data(contentsOf: file))
+                flush(pending, from: file)
+            } catch {
+                print("Could not read pending workout: \(error)")
+            }
+        }
+    }
 
+    func hasFinalizedWorkout(_ id: UUID) -> Bool {
+        if FileManager.default.fileExists(atPath: pendingFile(for: id).path) { return true }
+        return historyWriter.performAndWait { (try? historyContains(id, in: historyWriter)) == true }
+    }
+
+    private func pendingFile(for id: UUID) -> URL {
+        pendingDirectory.appendingPathComponent(id.uuidString).appendingPathExtension("json")
+    }
+
+    private func flush(_ pending: PendingWorkout, from file: URL) {
+        guard writeHistory(pending) else { return }
+        try? FileManager.default.removeItem(at: file)
+    }
+
+    private func historyContains(_ id: UUID, in context: NSManagedObjectContext) throws -> Bool {
+        let request: NSFetchRequest<Workout> = Workout.fetchRequest()
+        request.predicate = NSPredicate(format: "id == %@", id as NSUUID)
+        request.fetchLimit = 1
+        return try !context.fetch(request).isEmpty
+    }
+
+    private func writeHistory(_ pending: PendingWorkout) -> Bool {
+        historyWriter.performAndWait {
+            do {
+                guard try !historyContains(pending.state.id, in: historyWriter) else { return true }
+                insertWorkout(pending, in: historyWriter)
+                try beforeHistorySave()
+                try historyWriter.save()
+                return true
+            } catch {
+                historyWriter.rollback()
+                print("Workout history save deferred: \(error)")
+                return false
+            }
+        }
+    }
+
+    private func insertWorkout(_ pending: PendingWorkout, in context: NSManagedObjectContext) {
+        let workoutState = pending.state
+        let wasCompleted = pending.wasCompleted
+        let roundSplits = pending.roundSplits
         let workout = Workout(context: context)
         workout.id = workoutState.id
         workout.timestamp = workoutState.startTimestamp
-        workout.completedAt = wasCompleted ? Date() : nil
+        workout.completedAt = wasCompleted ? pending.finishedAt : nil
         workout.timerType = workoutState.configuration.timerType.rawValue
         workout.totalDurationSeconds = workoutState.elapsedSeconds
         workout.wasCompleted = wasCompleted
@@ -62,7 +145,7 @@ struct PersistenceController {
             workoutSet.id = UUID()
             workoutSet.setNumber = Int32(setIndex + 1)
             workoutSet.startedAt = workoutState.startTimestamp // Approximate
-            workoutSet.completedAt = wasCompleted ? Date() : nil
+            workoutSet.completedAt = wasCompleted ? pending.finishedAt : nil
             workoutSet.wasCompleted = wasCompleted
 
             // Calculate set duration from rounds
@@ -86,11 +169,6 @@ struct PersistenceController {
             }
         }
 
-        do {
-            try context.save()
-        } catch {
-            print("Failed to save workout: \(error)")
-        }
     }
 
     // MARK: - Fetch Workouts

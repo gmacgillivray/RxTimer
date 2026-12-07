@@ -46,8 +46,9 @@ final class WorkoutStateManager {
             let age = Date().timeIntervalSince(state.lastUpdateTimestamp)
             if age >= expiryDuration {
                 // State expired - save as incomplete and clear
-                saveExpiredWorkoutAsIncomplete(state)
-                clearState()
+                if PersistenceController.shared.saveWorkout(state, wasCompleted: false) {
+                    clearState()
+                }
                 return nil
             }
 
@@ -66,9 +67,4 @@ final class WorkoutStateManager {
         userDefaults.synchronize()
     }
 
-    // MARK: - Private Methods
-    private func saveExpiredWorkoutAsIncomplete(_ state: WorkoutState) {
-        // Save the workout as incomplete to Core Data
-        PersistenceController.shared.saveWorkout(state, wasCompleted: false)
-    }
 }
