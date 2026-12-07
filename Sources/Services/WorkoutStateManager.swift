@@ -5,11 +5,13 @@ final class WorkoutStateManager {
     static let shared = WorkoutStateManager()
 
     private let userDefaults: UserDefaults
+    private let persistence: PersistenceController
     private let stateKey = "com.workoutTimer.activeWorkoutState"
     private let expiryDuration: TimeInterval = 3600 // 1 hour
 
-    init(userDefaults: UserDefaults = .standard) {
+    init(userDefaults: UserDefaults = .standard, persistence: PersistenceController = .shared) {
         self.userDefaults = userDefaults
+        self.persistence = persistence
     }
 
     // MARK: - Save State
@@ -45,8 +47,7 @@ final class WorkoutStateManager {
             // Check if state has expired (older than 1 hour)
             let age = Date().timeIntervalSince(state.lastUpdateTimestamp)
             if age >= expiryDuration {
-                // State expired - save as incomplete and clear
-                if PersistenceController.shared.saveWorkout(state, wasCompleted: false) {
+                if archiveExpiredWorkout(state) {
                     clearState()
                 }
                 return nil
@@ -59,6 +60,21 @@ final class WorkoutStateManager {
             clearState()
             return nil
         }
+    }
+
+    private func archiveExpiredWorkout(_ state: WorkoutState) -> Bool {
+        guard let progress = state.progress else {
+            return persistence.saveWorkout(state, wasCompleted: false)
+        }
+
+        let engine = TimerEngine(configuration: state.configuration, restoredState: state)
+        let rounds = RoundTracker(numSets: state.configuration.numSets, restoredState: state)
+        if state.state != .resting && progress.restElapsed == nil {
+            rounds.saveCurrentSetRounds(currentSet: state.currentSet)
+        }
+        var archived = state
+        archived.elapsedSeconds = engine.getTotalDuration()
+        return persistence.saveWorkout(archived, wasCompleted: false, roundSplits: rounds.allRoundSplits)
     }
 
     // MARK: - Clear State
