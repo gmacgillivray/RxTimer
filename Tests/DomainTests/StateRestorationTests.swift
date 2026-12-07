@@ -204,6 +204,47 @@ final class StateRestorationTests: XCTestCase {
         XCTAssertNil(loadedState, "Expired state (>1 hour) should return nil")
     }
 
+    func testExpiredWorkoutArchivesElapsedWorkRestAndLoggedSplits() throws {
+        let suite = "RxTimer.Expiry.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let persistence = PersistenceController(inMemory: true)
+        let manager = WorkoutStateManager(userDefaults: defaults, persistence: persistence)
+        let config = TimerConfiguration(timerType: .emom, numIntervals: 3, intervalDurationSeconds: 20, numSets: 2, restDurationSeconds: 25)
+        let split = RoundSplitData(roundNumber: 1, splitTime: 20, cumulativeTime: 20, timestamp: Date())
+        let old = Date().addingTimeInterval(-7200)
+        var duringRest = WorkoutState(configuration: config, state: .resting, lastUpdateTimestamp: old)
+        duringRest.progress = WorkoutProgress(
+            completedRoundSplits: [[split], []],
+            currentSetRounds: [],
+            setDurations: [SetDuration(setNumber: 1, workingTime: 60, restTime: 0)],
+            restElapsed: 10
+        )
+        var duringWork = WorkoutState(configuration: config, state: .running, lastUpdateTimestamp: old, elapsedSeconds: 22, currentSet: 2)
+        duringWork.progress = WorkoutProgress(
+            completedRoundSplits: [[split], []],
+            currentSetRounds: [split],
+            setDurations: [SetDuration(setNumber: 1, workingTime: 60, restTime: 25)],
+            restElapsed: nil
+        )
+        let legacy = WorkoutState(configuration: config, state: .paused, lastUpdateTimestamp: old, elapsedSeconds: 38)
+        for snapshot in [duringRest, duringWork, legacy] {
+            manager.saveState(snapshot)
+            XCTAssertNil(manager.loadState())
+            XCTAssertNil(manager.loadState())
+        }
+        let history = persistence.fetchAllWorkouts()
+        XCTAssertEqual(history.count, 3)
+        XCTAssertTrue(history.allSatisfy { !$0.wasCompleted })
+        let restRecord = try XCTUnwrap(history.first { $0.id == duringRest.id })
+        XCTAssertEqual(restRecord.totalDurationSeconds, 70)
+        XCTAssertEqual(restRecord.roundSplitSets.first?.map(\.splitTime), [20])
+        let workRecord = try XCTUnwrap(history.first { $0.id == duringWork.id })
+        XCTAssertEqual(workRecord.totalDurationSeconds, 107)
+        XCTAssertEqual(workRecord.roundSplitSets.map { $0.map(\.splitTime) }, [[20], [20]])
+        XCTAssertEqual(history.first { $0.id == legacy.id }?.totalDurationSeconds, 38)
+    }
+
     func testStateJustUnderExpiryThreshold() {
         let config = TimerConfiguration(timerType: .forTime, timeCapSeconds: 600)
 
