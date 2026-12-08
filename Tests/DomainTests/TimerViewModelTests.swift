@@ -76,6 +76,51 @@ final class TimerViewModelTests: XCTestCase {
         XCTAssertEqual(saved.roundSplitSets.first?.first?.splitTime, summary.roundSplits.first?.first?.splitTime)
     }
 
+    func testEMOMPublishesAndSavesIntervalAfterDelayedTick() throws {
+        let config = TimerConfiguration(timerType: .emom, numIntervals: 5, intervalDurationSeconds: 20)
+        var now = Date()
+        let engine = TimerEngine(configuration: config, restoredState: nil, now: { now })
+        let suite = "RxTimer.EMOM.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let stateManager = WorkoutStateManager(userDefaults: defaults)
+        let timer = TimerViewModel(
+            configuration: config,
+            stateManager: stateManager,
+            persistence: PersistenceController(inMemory: true),
+            engine: engine
+        )
+        defer { timer.resetTapped() }
+
+        timer.startTapped()
+        timer.skipCountdown()
+        now.addTimeInterval(45)
+        engine.tick()
+
+        XCTAssertEqual(engine.currentInterval, 3)
+        XCTAssertEqual(timer.currentInterval, 3)
+        XCTAssertEqual(timer.timeText, "00:15")
+        timer.pauseTapped()
+        XCTAssertEqual(stateManager.loadState()?.currentInterval, 3)
+    }
+
+    func testEMOMRestoreDerivesIntervalAndClockFromElapsedTime() {
+        let config = TimerConfiguration(timerType: .emom, numIntervals: 5, intervalDurationSeconds: 20)
+        let snapshot = WorkoutState(
+            configuration: config,
+            state: .paused,
+            elapsedSeconds: 45,
+            currentInterval: 2
+        )
+        let engine = TimerEngine(configuration: config, restoredState: snapshot)
+        let timer = TimerViewModel(configuration: config, restoredState: snapshot, engine: engine)
+
+        XCTAssertEqual(engine.currentInterval, 3)
+        XCTAssertEqual(timer.currentInterval, 3)
+        XCTAssertEqual(timer.timeText, "00:15")
+        XCTAssertEqual(timer.emomElapsedTimeText, "00:45")
+    }
+
     func testInitialState() {
         XCTAssertEqual(viewModel.timeText, "00:00")
         XCTAssertEqual(viewModel.state, .idle)

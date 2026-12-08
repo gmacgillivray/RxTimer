@@ -102,12 +102,15 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
             self.repCount = restored.repCount
             self.roundCount = restored.roundCount
             self.lastRoundSplitTime = roundTracker.lastRoundSplitTime
-            self.currentInterval = restored.currentInterval ?? 1
+            self.currentInterval = self.engine.currentInterval
             self.state = .paused // Always restore as paused per spec
 
             // Restore time display
-            let elapsed = restored.elapsedSeconds
-            if configuration.timerType == .amrap, let total = configuration.totalDurationSeconds {
+            let elapsed = self.engine.getCurrentElapsed()
+            if let remaining = self.engine.intervalRemaining(at: elapsed) {
+                self.timeText = TimeFormatter.format(remaining)
+                self.emomElapsedTimeText = TimeFormatter.format(elapsed)
+            } else if configuration.timerType == .amrap, let total = configuration.totalDurationSeconds {
                 let remaining = Double(total) - elapsed
                 self.timeText = TimeFormatter.format(max(0, remaining))
                 self.elapsedTimeText = TimeFormatter.format(elapsed)
@@ -281,9 +284,10 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
         // Update workout state with current values
         workoutState.state = state
         workoutState.lastUpdateTimestamp = Date()
-        workoutState.elapsedSeconds = engine.getCurrentElapsed()
+        let elapsed = engine.getCurrentElapsed()
+        workoutState.elapsedSeconds = elapsed
         workoutState.currentSet = currentSet
-        workoutState.currentInterval = currentInterval
+        workoutState.currentInterval = engine.intervalNumber(at: elapsed)
         workoutState.repCount = repCount
         workoutState.roundCount = roundCount
         workoutState.progress = WorkoutProgress(
@@ -367,14 +371,7 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
                 }
             } else {
                 if throttler.shouldUpdate(.time, now: now) {
-                    if timerConfiguration.timerType == .emom,
-                       let intervalDuration = timerConfiguration.intervalDurationSeconds {
-                        let intervalElapsed = elapsed.truncatingRemainder(dividingBy: Double(intervalDuration))
-                        let intervalRemaining = Double(intervalDuration) - intervalElapsed
-                        timeText = formatTime(max(0, intervalRemaining))
-                    } else {
-                        timeText = formatTime(elapsed)
-                    }
+                    timeText = formatTime(engine.intervalRemaining(at: elapsed) ?? elapsed)
                 }
 
                 // EMOM: update total elapsed display
@@ -401,17 +398,16 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
     }
 
     func timerDidEmit(event: TimerEvent) {
+        if event == .intervalTick {
+            currentInterval = engine.currentInterval
+        }
+
         // Delegate side effects to coordinators
         hapticCoordinator.handleEvent(event)
         audioCoordinator.handleEvent(event, workoutCompleted: engine.completion == .completed)
 
         // VoiceOver announcements for key events
         announceEventForVoiceOver(event)
-
-        // Update interval counter for EMOM
-        if event == .intervalTick {
-            currentInterval += 1
-        }
 
         // Handle set completion
         if event == .setComplete {
@@ -459,7 +455,7 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
         case .finish:
             message = "Workout complete"
         case .intervalTick:
-            message = "Interval \(currentInterval + 1)"
+            message = "Interval \(currentInterval)"
         case .lastMinute:
             message = "One minute remaining"
         case .thirtySecondsLeft:

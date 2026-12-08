@@ -38,7 +38,7 @@ public final class TimerEngine {
     private var displayLink: CADisplayLink?
     private var configuration: TimerConfiguration
     private let now: () -> Date
-    private var currentInterval: Int = 1
+    private(set) var currentInterval: Int = 1
 
     // Multi-set support
     private var currentSet: Int = 1
@@ -79,13 +79,13 @@ public final class TimerEngine {
         state = .paused
         accumulated = restoredState.elapsedSeconds
         currentSet = restoredState.currentSet
-        currentInterval = restoredState.currentInterval ?? 1
         completedSetDurations = restoredState.progress?.setDurations ?? []
         if let restElapsed = restoredState.progress?.restElapsed {
             restAccumulated = restElapsed
             isRestPaused = true
             accumulated = 0
         }
+        currentInterval = intervalNumber(at: accumulated)
     }
 
     var restElapsedForRecovery: TimeInterval? {
@@ -471,31 +471,39 @@ public final class TimerEngine {
         return Double(total) - elapsed
     }
 
+    func intervalNumber(at elapsed: TimeInterval) -> Int {
+        guard configuration.timerType == .emom,
+              let intervalDuration = configuration.intervalDurationSeconds, intervalDuration > 0,
+              let numIntervals = configuration.numIntervals, numIntervals > 0 else { return 1 }
+
+        let intervalIndex = max(0, elapsed) / Double(intervalDuration)
+        return Int(min(intervalIndex, Double(numIntervals - 1))) + 1
+    }
+
+    func intervalRemaining(at elapsed: TimeInterval) -> TimeInterval? {
+        guard configuration.timerType == .emom,
+              let intervalDuration = configuration.intervalDurationSeconds, intervalDuration > 0 else { return nil }
+
+        let duration = Double(intervalDuration)
+        return duration - max(0, elapsed).truncatingRemainder(dividingBy: duration)
+    }
+
     private func checkIntervalTransition(elapsed: TimeInterval) {
-        guard let intervalDuration = configuration.intervalDurationSeconds,
+        guard let timeUntilNextInterval = intervalRemaining(at: elapsed),
               let numIntervals = configuration.numIntervals else { return }
 
-        // Calculate time until next interval
-        let timeInCurrentInterval = elapsed.truncatingRemainder(dividingBy: Double(intervalDuration))
-        let timeUntilNextInterval = Double(intervalDuration) - timeInCurrentInterval
+        let newInterval = intervalNumber(at: elapsed)
+        if newInterval != currentInterval {
+            currentInterval = newInterval
+            emomEmittedSeconds.removeAll()
+            delegate?.timerDidEmit(event: .intervalTick)
+        }
 
-        // Emit countdown sounds at 3, 2, 1 seconds before interval transition
-        // Use ceil() to align beeps with display
+        // The countdown targets the next boundary of the current interval.
         let currentSecond = Int(ceil(timeUntilNextInterval))
-
         if (1...3).contains(currentSecond), currentInterval < numIntervals,
            emomEmittedSeconds.insert(currentSecond).inserted {
             delegate?.timerDidEmit(event: .countdown(currentSecond))
-        }
-
-        // Check for interval transition
-        let newInterval = Int(elapsed / Double(intervalDuration)) + 1
-        if newInterval != currentInterval && newInterval <= numIntervals {
-            currentInterval = newInterval
-            delegate?.timerDidEmit(event: .intervalTick)
-
-            // Reset countdown tracking for next interval
-            emomEmittedSeconds.removeAll()
         }
     }
 
