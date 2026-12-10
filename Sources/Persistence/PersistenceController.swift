@@ -1,6 +1,6 @@
 import CoreData
 
-struct PersistenceController {
+final class PersistenceController {
     static let shared = PersistenceController()
     private static let model = NSManagedObjectModel.mergedModel(from: [Bundle.main])!
 
@@ -8,6 +8,8 @@ struct PersistenceController {
     private let pendingDirectory: URL
     private let historyWriter: NSManagedObjectContext
     private let beforeHistorySave: () throws -> Void
+    private let pendingLock = NSLock()
+    private var pendingInMemory: [UUID: PendingWorkout] = [:]
 
     private struct PendingWorkout: Codable {
         let state: WorkoutState
@@ -51,8 +53,22 @@ struct PersistenceController {
     /// Returns true once the result is durable in the pending queue or history.
     @discardableResult
     func saveWorkout(_ state: WorkoutState, wasCompleted: Bool, roundSplits: [[RoundSplitData]] = []) -> Bool {
-        let pending = PendingWorkout(state: state, wasCompleted: wasCompleted, roundSplits: roundSplits, finishedAt: Date())
-        let file = pendingFile(for: state.id)
+        pendingLock.lock()
+        defer { pendingLock.unlock() }
+        let pending = pendingInMemory[state.id] ?? PendingWorkout(
+            state: state, wasCompleted: wasCompleted, roundSplits: roundSplits, finishedAt: Date()
+        )
+        return retry(pending)
+    }
+
+    private func retry(_ pending: PendingWorkout) -> Bool {
+        let durable = persistPending(pending)
+        pendingInMemory[pending.state.id] = durable ? nil : pending
+        return durable
+    }
+
+    private func persistPending(_ pending: PendingWorkout) -> Bool {
+        let file = pendingFile(for: pending.state.id)
         if FileManager.default.fileExists(atPath: file.path) { return true }
         do {
             try FileManager.default.createDirectory(at: pendingDirectory, withIntermediateDirectories: true)
@@ -66,6 +82,8 @@ struct PersistenceController {
     }
 
     func retryPendingWorkouts() {
+        pendingLock.lock()
+        defer { pendingLock.unlock() }
         let files = (try? FileManager.default.contentsOfDirectory(at: pendingDirectory, includingPropertiesForKeys: nil)) ?? []
         for file in files where file.pathExtension == "json" {
             do {
@@ -75,9 +93,14 @@ struct PersistenceController {
                 print("Could not read pending workout: \(error)")
             }
         }
+        for pending in Array(pendingInMemory.values) {
+            _ = retry(pending)
+        }
     }
 
     func hasFinalizedWorkout(_ id: UUID) -> Bool {
+        pendingLock.lock()
+        defer { pendingLock.unlock() }
         if FileManager.default.fileExists(atPath: pendingFile(for: id).path) { return true }
         return historyWriter.performAndWait { (try? historyContains(id, in: historyWriter)) == true }
     }
