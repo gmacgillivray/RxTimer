@@ -419,3 +419,40 @@ private final class FinishHarness {
         XCTAssertEqual(saved.roundSplitSets.first?.first?.splitTime, firstSplit)
     }
 }
+
+extension TimerViewModelTests {
+    func testRetriesOriginalResultAfterBothSaveDestinationsFail() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try Data().write(to: directory)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        var historyUnavailable = true
+        let persistence = PersistenceController(inMemory: true, pendingDirectory: directory) {
+            if historyUnavailable { throw CocoaError(.fileWriteUnknown) }
+        }
+        let config = TimerConfiguration(timerType: .forTime)
+        let first = WorkoutState(configuration: config, elapsedSeconds: 70)
+        let second = WorkoutState(configuration: config, elapsedSeconds: 42)
+        let split = RoundSplitData(roundNumber: 1, splitTime: 20, cumulativeTime: 20, timestamp: Date())
+        XCTAssertFalse(persistence.saveWorkout(first, wasCompleted: true, roundSplits: [[split]]))
+        XCTAssertFalse(persistence.saveWorkout(second, wasCompleted: false))
+        XCTAssertFalse(persistence.saveWorkout(WorkoutState(id: first.id, configuration: config), wasCompleted: false))
+        XCTAssertTrue(persistence.fetchAllWorkouts().isEmpty)
+
+        try FileManager.default.removeItem(at: directory)
+        persistence.retryPendingWorkouts()
+        XCTAssertTrue(persistence.hasFinalizedWorkout(first.id))
+        XCTAssertTrue(persistence.hasFinalizedWorkout(second.id))
+        XCTAssertTrue(persistence.fetchAllWorkouts().isEmpty)
+
+        historyUnavailable = false
+        persistence.retryPendingWorkouts()
+        persistence.retryPendingWorkouts()
+        let history = persistence.fetchAllWorkouts()
+        XCTAssertEqual(history.count, 2)
+        let saved = try XCTUnwrap(history.first { $0.id == first.id })
+        XCTAssertEqual(saved.totalDurationSeconds, 70)
+        XCTAssertTrue(saved.wasCompleted)
+        XCTAssertEqual(saved.roundSplitSets.first?.first?.splitTime, 20)
+        XCTAssertEqual(history.first { $0.id == second.id }?.totalDurationSeconds, 42)
+    }
+}
