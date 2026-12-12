@@ -16,11 +16,13 @@ public struct WorkoutRoundSplit: Identifiable {
     public let id: UUID
     public let roundNumber: Int
     public let splitTime: TimeInterval
+    public let setElapsed: TimeInterval?
 
-    public init(id: UUID = UUID(), roundNumber: Int, splitTime: TimeInterval) {
+    public init(id: UUID = UUID(), roundNumber: Int, splitTime: TimeInterval, setElapsed: TimeInterval? = nil) {
         self.id = id
         self.roundNumber = roundNumber
         self.splitTime = splitTime
+        self.setElapsed = setElapsed
     }
 }
 
@@ -169,24 +171,7 @@ struct WorkoutSummaryContentView: View {
                         // Round split rows
                         VStack(spacing: 6) {
                             ForEach(setRounds) { split in
-                                HStack {
-                                    Text("Round \(split.roundNumber)")
-                                        .font(.system(size: 15, weight: .medium, design: .rounded))
-                                        .foregroundColor(.white)
-
-                                    Spacer()
-
-                                    Text(formatSplitTime(split.splitTime))
-                                        .font(.system(size: 15, weight: .semibold, design: .rounded))
-                                        .monospacedDigit()
-                                        .foregroundColor(statusColor)
-                                }
-                                .padding(.vertical, 8)
-                                .padding(.horizontal)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 8)
-                                        .fill(Color("CardBackground").opacity(0.5))
-                                )
+                                roundSplitRow(split)
                             }
                         }
                         .padding(.horizontal)
@@ -204,6 +189,46 @@ struct WorkoutSummaryContentView: View {
                 }
             }
         }
+    }
+
+    private func roundSplitRow(_ split: WorkoutRoundSplit) -> some View {
+        HStack(spacing: 12) {
+            Text("Round \(split.roundNumber)")
+                .font(.subheadline.weight(.medium))
+                .foregroundColor(.white)
+
+            Spacer(minLength: 0)
+
+            splitMetric("Split", time: split.splitTime, color: statusColor)
+            splitMetric("Set elapsed", time: split.setElapsed, color: .white)
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal)
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color("CardBackground").opacity(0.5))
+        )
+        .accessibilityElement(children: .combine)
+    }
+
+    private func splitMetric(_ label: String, time: TimeInterval?, color: Color) -> some View {
+        VStack(alignment: .trailing, spacing: 2) {
+            Text(label)
+                .font(.caption)
+                .foregroundColor(.secondary)
+            if let time = time {
+                Text(formatSplitTime(time))
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundColor(color)
+            } else {
+                Text("—")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .accessibilityLabel("Unavailable")
+            }
+        }
+        .frame(minWidth: 68, alignment: .trailing)
     }
 
     // MARK: - Computed Properties
