@@ -77,7 +77,7 @@ struct TimerView: View {
                 VStack {
                     if isIPadLandscape {
                         undoToastContent
-                            .padding(.top, 60)
+                            .padding(.horizontal, 140)
                         Spacer()
                     } else {
                         Spacer()
@@ -345,23 +345,21 @@ struct TimerView: View {
         Group {
             if isLandscape {
                 landscapeTimerLayout
-            } else if isIPadLandscape {
-                iPadLandscapeTimerLayout
             } else {
                 portraitTimerLayout
             }
         }
     }
 
-    // MARK: - iPad Landscape Timer Layout
-    /// Centers the clock on screen with controls overlaid at the bottom
-    private var iPadLandscapeTimerLayout: some View {
-        ZStack {
-            // Centered clock with pacing stats below
-            VStack(spacing: 12) {
+    // MARK: - Landscape Timer Layout
+    private var landscapeTimerLayout: some View {
+        HStack(spacing: 24) {
+            // Left side: time display
+            VStack(spacing: 8) {
+                Spacer()
                 timeDisplayContent
 
-                if viewModel.state == .running {
+                if isIPadLandscape && viewModel.state == .running {
                     PacingStatsView(
                         currentRoundTimeText: viewModel.currentRoundTimeText,
                         lastRoundSplitTime: viewModel.lastRoundSplitTime,
@@ -373,68 +371,7 @@ struct TimerView: View {
                         areDetailsExpanded: $areDetailsExpanded
                     )
                 }
-            }
 
-            // Controls pinned to bottom
-            VStack(spacing: 16) {
-                Spacer()
-
-                // Round counter button (full-width, matching portrait style)
-                if viewModel.showCounterButton && viewModel.state == .running {
-                    Button(action: {
-                        viewModel.completeRound()
-                        showRoundUndoToast(roundNumber: viewModel.roundCount)
-                    }) {
-                        VStack(spacing: 8) {
-                            Text("Round \(viewModel.roundCount + 1)")
-                                .font(.system(size: 24, weight: .bold, design: .rounded))
-                                .foregroundColor(.white)
-
-                            Text("Tap to Complete Round")
-                                .font(.system(size: 14, weight: .medium, design: .rounded))
-                                .foregroundColor(.secondary)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 70)
-                        .padding(.horizontal, 32)
-                        .background(
-                            RoundedRectangle(cornerRadius: 20)
-                                .fill(Color("CardBackground"))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 20)
-                                        .stroke(
-                                            LinearGradient(
-                                                colors: [accentColorForTimerType.opacity(0.6), accentColorForTimerType.opacity(0.2)],
-                                                startPoint: .top,
-                                                endPoint: .bottom
-                                            ),
-                                            lineWidth: 2
-                                        )
-                                )
-                                .shadow(color: accentColorForTimerType.opacity(0.3), radius: 15, x: 0, y: 5)
-                        )
-                    }
-                    .frame(maxWidth: buttonContainerMaxWidth)
-                    .padding(.horizontal)
-                    .accessibilityLabel("Tap to complete round \(viewModel.roundCount + 1)")
-                }
-
-                // Set/interval info
-                secondaryInfoView
-
-                controlButtons
-                    .padding(.bottom, 20)
-            }
-        }
-        .padding()
-    }
-
-    // MARK: - Landscape Timer Layout
-    private var landscapeTimerLayout: some View {
-        HStack(spacing: 24) {
-            // Left side: time display
-            VStack(spacing: 8) {
-                Spacer()
-                timeDisplayContent
                 Spacer()
             }
             .frame(maxWidth: .infinity)
@@ -484,6 +421,7 @@ struct TimerView: View {
             .frame(maxWidth: .infinity)
         }
         .padding(.horizontal)
+        .padding(.top, isIPadLandscape ? 52 : 0)
     }
 
     // MARK: - Portrait Timer Layout
@@ -494,6 +432,7 @@ struct TimerView: View {
                     .layoutPriority(0.2)
 
                 timeDisplayContent
+                    .padding(.bottom, viewModel.timerType == .forTime ? 0 : 8)
                     .animation(.spring(response: 0.4, dampingFraction: 0.8), value: areDetailsExpanded)
 
                 // Pacing Stats (Current vs Last Round)
@@ -613,6 +552,8 @@ struct TimerView: View {
                 Text(viewModel.timeText)
                     .font(.system(size: mainTimerFontSize, weight: .bold, design: .rounded))
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
                     .foregroundColor(.white)
                     .opacity((viewModel.state == .idle || viewModel.state == .paused) ? 0.3 : 1.0)
                     .saturation((viewModel.state == .idle || viewModel.state == .paused) ? 0.7 : 1.0)
@@ -725,10 +666,8 @@ struct TimerView: View {
         }
     }
 
-    /// True when iPhone is in landscape (compact vertical size class).
-    /// iPad uses the portrait VStack layout in both orientations with adjusted spacers.
     private var isLandscape: Bool {
-        verticalSizeClass == .compact
+        verticalSizeClass == .compact || isIPadLandscape
     }
 
     /// True when iPad is in landscape orientation (wider than tall)
@@ -748,10 +687,10 @@ struct TimerView: View {
     }
 
     private var mainTimerFontSize: CGFloat {
+        if isIPadLandscape { return areDetailsExpanded ? 140 : 170 }
         if isLandscape { return 72 }
-        if isIPadLandscape { return 300 }
-        let expanded: CGFloat = horizontalSizeClass == .regular ? 192 : 96
-        let collapsed: CGFloat = horizontalSizeClass == .regular ? 240 : 120
+        let expanded: CGFloat = horizontalSizeClass == .regular ? 176 : 88
+        let collapsed: CGFloat = horizontalSizeClass == .regular ? 216 : 108
         if !areDetailsExpanded && viewModel.state == .running {
             return collapsed
         }
@@ -764,10 +703,10 @@ struct TimerView: View {
     }
 
     private var progressRingSize: CGFloat {
+        if isIPadLandscape { return areDetailsExpanded ? 180 : 215 }
         if isLandscape { return 100 }
-        if isIPadLandscape { return 340 }
-        let expanded: CGFloat = horizontalSizeClass == .regular ? 220 : 130
-        let collapsed: CGFloat = horizontalSizeClass == .regular ? 270 : 160
+        let expanded: CGFloat = horizontalSizeClass == .regular ? 205 : 120
+        let collapsed: CGFloat = horizontalSizeClass == .regular ? 245 : 145
         if !areDetailsExpanded && viewModel.state == .running {
             return collapsed
         }
@@ -803,9 +742,7 @@ struct TimerView: View {
     }
 
     private var bottomSpacerHeight: CGFloat {
-        // Minimum bottom padding to keep controls in thumb zone
-        // Increased for EMOM due to denser content stack
-        viewModel.timerType == .emom ? 70 : 50
+        horizontalSizeClass == .regular ? 32 : 16
     }
 
     private var topSpacerMinHeight: CGFloat {
