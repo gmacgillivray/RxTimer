@@ -26,6 +26,15 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
     var configuration: TimerConfiguration { timerConfiguration }
     var allRounds: [[RoundSplitData]] { roundTracker.allRoundSplits }
 
+    var liveRoundSplitSets: [[RoundSplitData]] {
+        var sets = allRounds
+        let index = currentSet - 1
+        if sets.indices.contains(index), !roundTracker.currentSetRounds.isEmpty {
+            sets[index] = roundTracker.currentSetRounds
+        }
+        return sets
+    }
+
     /// Progress from 0.0 to 1.0 for timed workouts (AMRAP, EMOM, For Time with cap)
     var progress: Double? {
         guard let total = timerConfiguration.totalDurationSeconds, total > 0 else { return nil }
