@@ -22,7 +22,8 @@ extension Workout: WorkoutSummaryDisplayData {
                     WorkoutRoundSplit(
                         id: split.id ?? UUID(),
                         roundNumber: Int(split.roundNumber),
-                        splitTime: split.splitTime
+                        splitTime: split.splitTime,
+                        setElapsed: split.cumulativeTime >= split.splitTime ? split.cumulativeTime : nil
                     )
                 }
         }

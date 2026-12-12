@@ -332,7 +332,13 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
             roundCount: roundCount,
             wasCompleted: wasCompleted,
             roundSplits: allRounds.map { rounds in
-                rounds.map { RoundSplitDisplay(roundNumber: $0.roundNumber, splitTime: $0.splitTime) }
+                rounds.map { round in
+                    RoundSplitDisplay(
+                        roundNumber: round.roundNumber,
+                        splitTime: round.splitTime,
+                        setElapsed: round.cumulativeTime
+                    )
+                }
             },
             setDurations: getSetDurations(),
             timestamp: workoutState.startTimestamp

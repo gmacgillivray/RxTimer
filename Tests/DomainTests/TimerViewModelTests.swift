@@ -41,14 +41,25 @@ final class TimerViewModelTests: XCTestCase {
             let failingStore = PersistenceController(storeURL: store, pendingDirectory: pending) {
                 throw CocoaError(.fileWriteUnknown)
             }
-            let timer = TimerViewModel(configuration: config, stateManager: stateManager, persistence: failingStore)
+            var now = Date()
+            let engine = TimerEngine(configuration: config, restoredState: nil, now: { now })
+            let timer = TimerViewModel(
+                configuration: config,
+                stateManager: stateManager,
+                persistence: failingStore,
+                engine: engine
+            )
             timer.startTapped()
             timer.skipCountdown()
+            now.addTimeInterval(45)
+            timer.completeRound()
+            now.addTimeInterval(50)
             timer.completeRound()
             timer.completeSetTapped()
             summary = try XCTUnwrap(timer.result)
             XCTAssertTrue(summary.wasCompleted)
-            XCTAssertEqual(summary.roundSplits.first?.count, 1)
+            XCTAssertEqual(summary.roundSplitSets.first?.map(\.splitTime), [45, 50])
+            XCTAssertEqual(summary.roundSplitSets.first?.compactMap(\.setElapsed), [45, 95])
             XCTAssertTrue(failingStore.fetchAllWorkouts().isEmpty)
             XCTAssertTrue(failingStore.hasFinalizedWorkout(summary.id))
             XCTAssertNil(stateManager.loadState())
@@ -74,7 +85,8 @@ final class TimerViewModelTests: XCTestCase {
         XCTAssertEqual(saved.id, summary.id)
         XCTAssertEqual(saved.totalDurationSeconds, summary.duration)
         XCTAssertEqual(saved.wasCompleted, summary.wasCompleted)
-        XCTAssertEqual(saved.roundSplitSets.first?.first?.splitTime, summary.roundSplits.first?.first?.splitTime)
+        XCTAssertEqual(saved.roundSplitSets.first?.map(\.splitTime), [45, 50])
+        XCTAssertEqual(saved.roundSplitSets.first?.compactMap(\.setElapsed), [45, 95])
     }
 
     func testEMOMPublishesAndSavesIntervalAfterDelayedTick() throws {
