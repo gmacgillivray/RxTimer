@@ -8,9 +8,6 @@ struct MainContainerView: View {
     // Transient data carried between navigation states
     @State private var pendingWorkoutSummary: WorkoutSummaryData?
 
-    // Summary presented from within the workout cover (avoids home screen flash)
-    @State private var workoutSummary: WorkoutSummaryData?
-
     // State restoration prompt
     @State private var pendingRestoredState: WorkoutState?
     @State private var showRestorePrompt: Bool = false
@@ -36,30 +33,15 @@ struct MainContainerView: View {
             set: { if !$0 { navState = .home } }
         )) {
             if case .activeWorkout(let config, let restoredState, let startedTimer) = navState {
-                TimerView(
+                WorkoutSessionView(
                     configuration: config,
                     restoredState: restoredState,
                     startedTimer: startedTimer,
                     onWorkoutStarted: lastWorkout.recordStartedWorkout,
-                    onWorkoutStateChange: { _ in },
-                    onFinish: { summary in
-                        workoutSummary = summary
-                    }
+                    onDone: { navState = .home },
+                    onRepeat: startWorkout
                 )
                 .id(startedTimer.map(ObjectIdentifier.init))
-                .fullScreenCover(item: $workoutSummary) { summary in
-                    WorkoutSummaryView(
-                        data: summary,
-                        onDismiss: {
-                            workoutSummary = nil
-                            navState = .home
-                        },
-                        onRepeat: {
-                            workoutSummary = nil
-                            startWorkout(summary.configuration)
-                        }
-                    )
-                }
             }
         }
         // Workout completion summary (from config views)
@@ -128,6 +110,37 @@ struct MainContainerView: View {
             }
             pendingRestoredState = savedState
             showRestorePrompt = true
+        }
+    }
+}
+
+/// Keeps the workout and its result in a single presentation. The summary
+/// stays visible while the cover dismisses. Repeat replaces the whole session.
+private struct WorkoutSessionView: View {
+    let configuration: TimerConfiguration
+    let restoredState: WorkoutState?
+    let startedTimer: TimerViewModel?
+    let onWorkoutStarted: (TimerConfiguration) -> Void
+    let onDone: () -> Void
+    let onRepeat: (TimerConfiguration) -> Void
+
+    @State private var summary: WorkoutSummaryData?
+
+    var body: some View {
+        if let summary {
+            WorkoutSummaryView(
+                data: summary,
+                onDismiss: onDone,
+                onRepeat: { onRepeat(summary.configuration) }
+            )
+        } else {
+            TimerView(
+                configuration: configuration,
+                restoredState: restoredState,
+                startedTimer: startedTimer,
+                onWorkoutStarted: onWorkoutStarted,
+                onFinish: { summary = $0 }
+            )
         }
     }
 }
