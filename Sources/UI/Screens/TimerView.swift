@@ -107,6 +107,7 @@ struct TimerView: View {
                         .frame(minHeight: 44)
                 }
                 .buttonStyle(.bordered)
+                .tint(accentColorForTimerType)
                 .padding(.leading, 12)
                 .accessibilityIdentifier("endWorkoutEarly")
             }
@@ -274,7 +275,7 @@ struct TimerView: View {
             VStack(spacing: 12) {
                 Image(systemName: "pause.circle.fill")
                     .font(.system(size: 60))
-                    .foregroundColor(.blue)
+                    .foregroundColor(accentColorForTimerType)
 
                 Text("REST")
                     .font(.system(size: 32, weight: .bold, design: .rounded))
@@ -290,7 +291,7 @@ struct TimerView: View {
             Text(viewModel.restTimeText)
                 .font(.system(size: restTimerFontSize, weight: .bold, design: .rounded))
                 .monospacedDigit()
-                .foregroundColor(.blue)
+                .foregroundColor(accentColorForTimerType)
                 .accessibilityLabel("Rest Time Remaining: \(viewModel.restTimeText)")
 
             // Set indicator
@@ -322,12 +323,12 @@ struct TimerView: View {
                     RoundedRectangle(cornerRadius: 16)
                         .fill(
                             LinearGradient(
-                                colors: [.blue, .blue.opacity(0.7)],
+                                colors: [accentColorForTimerType.opacity(0.28), accentColorForTimerType.opacity(0.14)],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             )
                         )
-                        .shadow(color: .blue.opacity(0.4), radius: 12, x: 0, y: 6)
+                        .shadow(color: accentColorForTimerType.opacity(0.25), radius: 12, x: 0, y: 6)
                 )
                 .foregroundColor(.white)
             }
@@ -737,14 +738,7 @@ struct TimerView: View {
     }
 
     private var accentColorForTimerType: Color {
-        switch viewModel.timerType {
-        case .forTime:
-            return .accentColor
-        case .amrap:
-            return .orange
-        case .emom:
-            return .blue
-        }
+        viewModel.timerType.workoutAccent
     }
 
     private var mainTimerFontSize: CGFloat {
@@ -849,9 +843,9 @@ struct TimerView: View {
         case .paused:
             return .yellow
         case .resting:
-            return .blue
+            return accentColorForTimerType
         case .finished:
-            return .accentColor
+            return accentColorForTimerType
         }
     }
 
@@ -887,7 +881,7 @@ struct TimerView: View {
                 SlideToFinishButton(
                     label: "Slide to Finish",
                     icon: "flag.checkered",
-                    accentColor: finishSliderColor
+                    accentColor: accentColorForTimerType
                 ) {
                     viewModel.completeSetTapped()
                 }
@@ -904,24 +898,13 @@ struct TimerView: View {
                 .frame(minWidth: 120, minHeight: 44)
         }
         .buttonStyle(.bordered)
+        .tint(accentColorForTimerType)
         .accessibilityLabel(accessibilityLabel)
     }
 
     /// Whether to show the slide-to-finish slider (final set while running)
     private var shouldShowFinishSlider: Bool {
         viewModel.state == .running && viewModel.currentSet >= viewModel.numSets
-    }
-
-    /// Color for the finish slider based on timer type
-    private var finishSliderColor: Color {
-        switch viewModel.timerType {
-        case .forTime:
-            return .accentColor
-        case .amrap:
-            return .orange
-        case .emom:
-            return .red
-        }
     }
 
     /// Secondary action button for Complete Set / Skip Rest
@@ -982,29 +965,11 @@ struct TimerView: View {
     }
 
     private var finishButtonBackground: Color {
-        if viewModel.state == .resting {
-            return Color.blue.opacity(0.2)
-        } else if viewModel.state == .running {
-            if viewModel.currentSet < viewModel.numSets {
-                return Color.green.opacity(0.2)
-            } else {
-                return Color("CardBackground")
-            }
-        }
-        return Color("CardBackground")
+        accentColorForTimerType.opacity(0.2)
     }
 
     private var finishButtonStroke: Color {
-        if viewModel.state == .resting {
-            return Color.blue.opacity(0.5)
-        } else if viewModel.state == .running {
-            if viewModel.currentSet < viewModel.numSets {
-                return Color.green.opacity(0.5)
-            } else {
-                return accentColorForTimerType.opacity(0.5)
-            }
-        }
-        return Color.secondary.opacity(0.3)
+        accentColorForTimerType.opacity(0.5)
     }
 
     private var finishButtonAccessibilityLabel: String {

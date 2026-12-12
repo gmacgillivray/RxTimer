@@ -45,12 +45,12 @@ struct WorkoutSummaryContentView: View {
                 // Success Icon
                 ZStack {
                     Circle()
-                        .fill(statusColor.opacity(0.2))
+                        .fill(outcomeColor.opacity(0.2))
                         .frame(width: 100, height: 100)
 
                     Image(systemName: data.wasCompleted ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                         .font(.system(size: 60))
-                        .foregroundColor(statusColor)
+                        .foregroundColor(outcomeColor)
                 }
 
                 // Title
@@ -212,6 +212,10 @@ struct WorkoutSummaryContentView: View {
     }
 
     private var statusColor: Color {
+        data.timerType.flatMap(TimerType.init(rawValue:))?.workoutAccent ?? .accentColor
+    }
+
+    private var outcomeColor: Color {
         data.wasCompleted ? .green : .orange
     }
 

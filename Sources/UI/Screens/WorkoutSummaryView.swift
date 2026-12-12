@@ -58,7 +58,7 @@ struct WorkoutSummaryView: View {
                                     .fill(Color("CardBackground"))
                                     .overlay(
                                         RoundedRectangle(cornerRadius: 16)
-                                            .stroke(statusColor.opacity(0.5), lineWidth: 1.5)
+                                            .stroke(modeAccent.opacity(0.5), lineWidth: 1.5)
                                     )
                             )
                             .foregroundColor(.white)
@@ -79,12 +79,12 @@ struct WorkoutSummaryView: View {
                             RoundedRectangle(cornerRadius: 16)
                                 .fill(
                                     LinearGradient(
-                                        colors: [statusColor, statusColor.opacity(0.7)],
+                                        colors: [modeAccent.opacity(0.28), modeAccent.opacity(0.14)],
                                         startPoint: .topLeading,
                                         endPoint: .bottomTrailing
                                     )
                                 )
-                                .shadow(color: statusColor.opacity(0.4), radius: 12, x: 0, y: 6)
+                                .shadow(color: modeAccent.opacity(0.4), radius: 12, x: 0, y: 6)
                         )
                         .foregroundColor(.white)
                     }
@@ -96,7 +96,7 @@ struct WorkoutSummaryView: View {
         .preferredColorScheme(.dark)
     }
 
-    private var statusColor: Color {
-        data.wasCompleted ? .green : .orange
+    private var modeAccent: Color {
+        data.configuration.timerType.workoutAccent
     }
 }
