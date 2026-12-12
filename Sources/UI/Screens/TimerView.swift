@@ -146,7 +146,7 @@ struct TimerView: View {
         undoToastWorkItem?.cancel()
         undoToastRoundNumber = roundNumber
         undoToastSplitTime = viewModel.lastRoundSplitTime
-        undoToastDelta = viewModel.currentRoundVsLastDelta
+        undoToastDelta = viewModel.latestCompletedRoundDelta?.rounded(.towardZero)
         withAnimation(.easeInOut(duration: 0.25)) {
             showUndoToast = true
         }
@@ -163,6 +163,11 @@ struct TimerView: View {
         withAnimation(.easeInOut(duration: 0.25)) {
             showUndoToast = false
         }
+    }
+
+    private func completedRoundDeltaColor(_ delta: TimeInterval) -> Color {
+        if delta == 0 { return .secondary }
+        return delta > 0 ? .red.opacity(0.9) : .green.opacity(0.9)
     }
 
     // MARK: - Undo Toast Content
@@ -184,7 +189,7 @@ struct TimerView: View {
                     if let delta = undoToastDelta {
                         Text(TimeFormatter.formatDelta(delta))
                             .font(.system(size: horizontalSizeClass == .regular ? 18 : 14, weight: .medium, design: .rounded))
-                            .foregroundColor(delta > 0 ? .red.opacity(0.9) : .green.opacity(0.9))
+                            .foregroundColor(completedRoundDeltaColor(delta))
                     }
                 }
             }
