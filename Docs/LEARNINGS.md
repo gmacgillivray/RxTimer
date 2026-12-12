@@ -31,3 +31,8 @@ When removing the autosave timer, it was important to verify that all meaningful
 
 ### Testing surface area
 The extracted classes (`RoundTracker`, `DisplayThrottler`, `TimeFormatter`) are all independently unit-testable without any UI framework dependencies. The dependency injection in Rec 9 enables mocking coordinators and services in ViewModel tests.
+
+### Workout timing while inactive
+Suspend display updates when the app resigns active. On return, let `TimerEngine` consume elapsed phases at their deadlines and publish the current phase. Keep state updates and finalization enabled during reconciliation, and skip cues and announcements for missed boundaries. Existing cold-launch recovery still opens a saved workout paused.
+
+Use the audio session for foreground cues. The release app ships without background audio or workout notifications. For on-device checks, use the [soak checklist](../QA/SoakTestChecklist.md).

@@ -23,6 +23,12 @@ class AudioCoordinator {
         self.currentSet = 1
     }
 
+    func suspend() {
+        audio.stopCues()
+        backgroundAudio.stop()
+        backgroundAudio.clearNowPlaying()
+    }
+
     func reset() {
         backgroundAudio.stop()
         backgroundAudio.clearNowPlaying()
@@ -31,8 +37,8 @@ class AudioCoordinator {
     
     func handleEvent(_ event: TimerEvent, workoutCompleted: Bool = true) {
         switch event {
-        case .start:
-            backgroundAudio.start()
+        case .start, .resume:
+            if settings.audioEnabled { backgroundAudio.start() }
         case .pause:
             backgroundAudio.stop()
         case .finish:
@@ -42,8 +48,6 @@ class AudioCoordinator {
             if playsCompletionCue {
                 audio.play(.complete, onFinished: backgroundAudio.deactivateIfIdle)
             }
-        case .resume:
-            backgroundAudio.start()
         case .restStart:
             // Update Now Playing for rest
             backgroundAudio.updateNowPlaying(

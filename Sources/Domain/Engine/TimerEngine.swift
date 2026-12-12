@@ -36,6 +36,8 @@ public final class TimerEngine {
     private var pauseWallTime: Date?
     private var accumulated: TimeInterval = 0
     private var displayLink: CADisplayLink?
+    private var displayUpdatesSuspended = false
+    private(set) var isReconcilingForeground = false
     private var configuration: TimerConfiguration
     private let now: () -> Date
     private(set) var currentInterval: Int = 1
@@ -101,11 +103,15 @@ public final class TimerEngine {
 
     // MARK: - Public Methods
     public func start() {
+        start(at: now())
+    }
+
+    private func start(at timestamp: Date) {
         guard state == .idle || state == .paused || state == .resting else { return }
 
         if isRestPaused {
             isRestPaused = false
-            restStartTime = now()
+            restStartTime = timestamp
             changeState(.resting)
             startDisplayLink()
             delegate?.timerDidEmit(event: .resume)
@@ -124,7 +130,7 @@ public final class TimerEngine {
             countdownRemaining = countdownDuration
 
             // Start countdown instead of running
-            startWallTime = now()
+            startWallTime = timestamp
             changeState(.countdown)
             startDisplayLink()
             delegate?.timerDidEmit(event: .countdownStart)
@@ -136,7 +142,7 @@ public final class TimerEngine {
             // Record the rest time for the previous set
             let actualRestTime = restAccumulated
             if let restStart = restStartTime {
-                let finalRestTime = actualRestTime + now().timeIntervalSince(restStart)
+                let finalRestTime = actualRestTime + timestamp.timeIntervalSince(restStart)
                 recordRestTime(finalRestTime)
             }
 
@@ -147,7 +153,7 @@ public final class TimerEngine {
             emomEmittedSeconds.removeAll()
         }
 
-        startWallTime = now()
+        startWallTime = timestamp
         changeState(.running)
         startDisplayLink()
 
@@ -228,10 +234,10 @@ public final class TimerEngine {
 
     public func completeSet() {
         guard state == .running else { return }
-        completeSet(workingTime: getCurrentElapsed(), isManual: true)
+        completeSet(workingTime: getCurrentElapsed(), isManual: true, at: now())
     }
 
-    private func completeSet(workingTime: TimeInterval, isManual: Bool) {
+    private func completeSet(workingTime: TimeInterval, isManual: Bool, at timestamp: Date) {
         currentSetWorkingTime = workingTime
         accumulated = 0
         if isManual {
@@ -239,7 +245,7 @@ public final class TimerEngine {
         }
 
         if shouldStartNextSet() {
-            startRest()
+            startRest(at: timestamp)
         } else {
             recordCompletedSet(workingTime: workingTime, restTime: 0)
             endWorkout(.completed)
@@ -301,7 +307,7 @@ public final class TimerEngine {
     }
 
     // MARK: - Private Multi-Set Methods
-    private func startRest() {
+    private func startRest(at timestamp: Date) {
         guard let restDuration = configuration.restDurationSeconds, restDuration > 0 else {
             // No rest configured, record set with 0 rest and start next set immediately
             recordCompletedSet(workingTime: currentSetWorkingTime, restTime: 0)
@@ -310,7 +316,7 @@ public final class TimerEngine {
             currentSet += 1
             restAccumulated = 0
             emomEmittedSeconds.removeAll()
-            startWallTime = now()
+            startWallTime = timestamp
             changeState(.running)
             delegate?.timerDidEmit(event: .setStart)
             startDisplayLink()
@@ -322,7 +328,7 @@ public final class TimerEngine {
 
         stopDisplayLink()
         accumulated = 0
-        restStartTime = now()
+        restStartTime = timestamp
         restAccumulated = 0
 
         // Reset rest countdown tracking for this rest period
@@ -368,6 +374,7 @@ public final class TimerEngine {
     }
 
     private func startDisplayLink() {
+        guard !displayUpdatesSuspended else { return }
         stopDisplayLink()
         displayLink = CADisplayLink(target: self, selector: #selector(tick))
         displayLink?.add(to: .main, forMode: .common)
@@ -378,20 +385,52 @@ public final class TimerEngine {
         displayLink = nil
     }
 
+    func suspendDisplayUpdates() {
+        displayUpdatesSuspended = true
+        stopDisplayLink()
+    }
+
+    @discardableResult
+    func reconcileForeground() -> Bool {
+        guard displayUpdatesSuspended else { return false }
+        let timestamp = now()
+        isReconcilingForeground = true
+        // Consume expired phases at their deadlines so overshoot carries into the next phase.
+        var previousState: TimerState
+        var previousSet: Int
+        repeat {
+            previousState = state
+            previousSet = currentSet
+            advance(to: timestamp)
+        } while state != previousState || currentSet != previousSet
+        isReconcilingForeground = false
+        displayUpdatesSuspended = false
+
+        if state == .countdown || state == .running || state == .resting {
+            startDisplayLink()
+        }
+        return true
+    }
+
     @objc func tick() {
+        guard !displayUpdatesSuspended else { return }
+        advance(to: now())
+    }
+
+    private func advance(to timestamp: Date) {
         if state == .countdown {
-            handleCountdownTick()
+            handleCountdownTick(at: timestamp)
         } else if state == .resting {
-            handleRestTick()
+            handleRestTick(at: timestamp)
         } else if state == .running {
-            handleRunningTick()
+            handleRunningTick(at: timestamp)
         }
     }
 
-    private func handleCountdownTick() {
+    private func handleCountdownTick(at timestamp: Date) {
         guard let startTime = startWallTime else { return }
 
-        let elapsed = now().timeIntervalSince(startTime)
+        let elapsed = timestamp.timeIntervalSince(startTime)
         let remaining = max(0, countdownDuration - elapsed)
 
         // Emit beep events only at 3, 2, and 1
@@ -409,22 +448,24 @@ public final class TimerEngine {
 
         // When countdown finishes, transition to running
         if remaining <= 0 {
-            startWallTime = now()  // Reset start time for actual workout
+            startWallTime = isReconcilingForeground ? startTime.addingTimeInterval(countdownDuration) : timestamp
             accumulated = 0
             changeState(.running)
             delegate?.timerDidEmit(event: .start)
         }
     }
 
-    private func handleRunningTick() {
+    private func handleRunningTick(at timestamp: Date) {
         guard let startTime = startWallTime else { return }
 
-        let elapsed = accumulated + now().timeIntervalSince(startTime)
+        let elapsed = accumulated + timestamp.timeIntervalSince(startTime)
         let remaining = calculateRemaining(elapsed: elapsed)
 
         // Check for set completion
         if let limit = configuration.totalDurationSeconds, elapsed >= Double(limit) {
-            completeSet(workingTime: Double(limit), isManual: false)
+            let deadline = startTime.addingTimeInterval(Double(limit) - accumulated)
+            completeSet(workingTime: Double(limit), isManual: false,
+                        at: isReconcilingForeground ? deadline : timestamp)
             return
         }
 
@@ -441,11 +482,11 @@ public final class TimerEngine {
         delegate?.timerDidTick(elapsed: elapsed, remaining: remaining)
     }
 
-    private func handleRestTick() {
+    private func handleRestTick(at timestamp: Date) {
         guard let restStart = restStartTime,
               let restDuration = configuration.restDurationSeconds else { return }
 
-        let restElapsed = restAccumulated + now().timeIntervalSince(restStart)
+        let restElapsed = restAccumulated + timestamp.timeIntervalSince(restStart)
         let restRemaining = Double(restDuration) - restElapsed
 
         // Emit countdown sounds at 3, 2, 1 seconds before rest ends
@@ -458,7 +499,8 @@ public final class TimerEngine {
 
         // Check if rest period is complete
         if restRemaining <= 0 {
-            start() // Automatically start next set
+            let deadline = restStart.addingTimeInterval(Double(restDuration) - restAccumulated)
+            start(at: isReconcilingForeground ? deadline : timestamp)
             return
         }
 
