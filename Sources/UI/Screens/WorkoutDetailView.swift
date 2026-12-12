@@ -34,12 +34,12 @@ struct WorkoutDetailView: View {
                         RoundedRectangle(cornerRadius: 16)
                             .fill(
                                 LinearGradient(
-                                    colors: [statusColor, statusColor.opacity(0.7)],
+                                    colors: [modeAccent.opacity(0.28), modeAccent.opacity(0.14)],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
                                 )
                             )
-                            .shadow(color: statusColor.opacity(0.4), radius: 12, x: 0, y: 6)
+                            .shadow(color: modeAccent.opacity(0.4), radius: 12, x: 0, y: 6)
                     )
                     .foregroundColor(.white)
                 }
@@ -52,7 +52,7 @@ struct WorkoutDetailView: View {
         .preferredColorScheme(.dark)
     }
 
-    private var statusColor: Color {
-        workout.wasCompleted ? .green : .orange
+    private var modeAccent: Color {
+        workout.timerType.flatMap(TimerType.init(rawValue:))?.workoutAccent ?? .accentColor
     }
 }

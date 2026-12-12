@@ -83,12 +83,12 @@ struct WorkoutSummaryContentView: View {
                         .monospacedDigit()
                         .foregroundStyle(
                             LinearGradient(
-                                colors: [statusColor, statusColor.opacity(0.8)],
+                                colors: [modeAccent, modeAccent.opacity(0.8)],
                                 startPoint: .top,
                                 endPoint: .bottom
                             )
                         )
-                        .shadow(color: statusColor.opacity(0.3), radius: 20, x: 0, y: 0)
+                        .shadow(color: modeAccent.opacity(0.3), radius: 20, x: 0, y: 0)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 30)
@@ -97,9 +97,9 @@ struct WorkoutSummaryContentView: View {
                         .fill(Color("CardBackground"))
                         .overlay(
                             RoundedRectangle(cornerRadius: 20)
-                                .stroke(statusColor.opacity(0.3), lineWidth: 2)
+                                .stroke(modeAccent.opacity(0.3), lineWidth: 2)
                         )
-                        .shadow(color: statusColor.opacity(0.2), radius: 15, x: 0, y: 5)
+                        .shadow(color: modeAccent.opacity(0.2), radius: 15, x: 0, y: 5)
                 )
 
                 // Round Splits Section
@@ -157,7 +157,7 @@ struct WorkoutSummaryContentView: View {
                                             .foregroundColor(.secondary.opacity(0.5))
                                         Text("Total: \(formatSplitTime(setDuration.totalTime))")
                                             .font(.system(size: 13, weight: .semibold, design: .rounded))
-                                            .foregroundColor(statusColor.opacity(0.8))
+                                            .foregroundColor(modeAccent.opacity(0.8))
 
                                         Spacer()
                                     }
@@ -179,7 +179,7 @@ struct WorkoutSummaryContentView: View {
                                     Text(formatSplitTime(split.splitTime))
                                         .font(.system(size: 15, weight: .semibold, design: .rounded))
                                         .monospacedDigit()
-                                        .foregroundColor(statusColor)
+                                        .foregroundColor(modeAccent)
                                 }
                                 .padding(.vertical, 8)
                                 .padding(.horizontal)
@@ -209,6 +209,10 @@ struct WorkoutSummaryContentView: View {
     // MARK: - Computed Properties
     private var hasRoundSplits: Bool {
         data.roundSplitSets.contains { !$0.isEmpty }
+    }
+
+    private var modeAccent: Color {
+        data.timerType.flatMap(TimerType.init(rawValue:))?.workoutAccent ?? .accentColor
     }
 
     private var statusColor: Color {
