@@ -5,43 +5,33 @@ import MediaPlayer
 final class BackgroundAudioService {
     static let shared = BackgroundAudioService()
 
-    private var audioPlayer: AVAudioPlayer?
+    private var sessionNeeded = false
+    private var sessionActive = false
     private let audioSession = AVAudioSession.sharedInstance()
 
     private init() {}
 
     func start() {
         do {
-            // Configure audio session for background playback
             try audioSession.setCategory(.playback, mode: .default, options: [.mixWithOthers])
             try audioSession.setActive(true)
-
-            // Create silent audio player (1 second of silence, looped)
-            // In production, this should load from Resources/Audio/silence.m4a
-            guard let url = Bundle.main.url(forResource: "silence", withExtension: "m4a") else {
-                print("Warning: silence.m4a not found, background audio unavailable")
-                return
-            }
-
-            audioPlayer = try AVAudioPlayer(contentsOf: url)
-            audioPlayer?.numberOfLoops = -1 // Infinite loop
-            audioPlayer?.volume = 0.05
-            audioPlayer?.prepareToPlay()
-            audioPlayer?.play()
+            sessionActive = true
+            sessionNeeded = true
 
         } catch {
-            print("Failed to setup background audio: \(error)")
+            print("Failed to activate workout audio: \(error)")
         }
     }
 
     func stop(keepingSessionActive: Bool = false) {
-        audioPlayer?.stop()
+        sessionNeeded = false
         if !keepingSessionActive { deactivateIfIdle() }
     }
 
     func deactivateIfIdle() {
-        guard audioPlayer?.isPlaying != true else { return }
+        guard sessionActive && !sessionNeeded else { return }
         try? audioSession.setActive(false, options: .notifyOthersOnDeactivation)
+        sessionActive = false
     }
 
     func updateNowPlaying(timerType: String, elapsed: String, set: String?) {

@@ -32,6 +32,11 @@ final class AudioService: NSObject, AVAudioPlayerDelegate {
         }
     }
 
+    func stopCues() {
+        for player in cuePlayers.values { player.stop() }
+        finishCompletionCue()
+    }
+
     func play(sound: String) {
         if let systemSoundID = systemSoundMap[sound] {
             AudioServicesPlaySystemSound(systemSoundID)

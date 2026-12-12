@@ -262,21 +262,29 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
 
     // MARK: - State Management
     private func setupLifecycleObservers() {
-        // Observe app entering background
+        NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)
+            .sink { [weak self] _ in
+                self?.engine.suspendDisplayUpdates()
+                self?.audioCoordinator.suspend()
+            }
+            .store(in: &cancellables)
+
         NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)
             .sink { [weak self] _ in
                 self?.saveState()
             }
             .store(in: &cancellables)
 
-        // Observe app entering foreground
-        NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)
-            .sink { _ in
-                // Could check for state restoration here if needed
+        NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)
+            .sink { [weak self] _ in
+                guard let self, self.engine.reconcileForeground() else { return }
+                if self.state == .running || self.state == .resting {
+                    self.audioCoordinator.handleEvent(.resume)
+                }
+                self.saveState()
             }
             .store(in: &cancellables)
     }
-
 
     private func saveState() {
         guard state != .idle && state != .finished else { return }
@@ -341,56 +349,60 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
         let now = Date()
 
         if state == .countdown {
-            if throttler.shouldUpdate(.time, now: now) {
+            if engine.isReconcilingForeground || throttler.shouldUpdate(.time, now: now) {
                 let seconds = Int(ceil(remaining ?? 0))
                 countdownText = "\(max(1, seconds))"
             }
         } else if state == .resting {
-            if throttler.shouldUpdate(.rest, now: now) {
+            if engine.isReconcilingForeground || throttler.shouldUpdate(.rest, now: now) {
                 restTimeText = formatTime(remaining ?? 0)
                 currentRoundTimeText = "00:00"
             }
 
-            audioCoordinator.updateNowPlaying(
-                timeText: "",
-                isResting: true,
-                restText: restTimeText
-            )
+            if !engine.isReconcilingForeground {
+                audioCoordinator.updateNowPlaying(
+                    timeText: "",
+                    isResting: true,
+                    restText: restTimeText
+                )
+            }
 
         } else if state == .running {
             if timerConfiguration.timerType == .amrap {
-                if throttler.shouldUpdate(.time, now: now) {
+                if engine.isReconcilingForeground || throttler.shouldUpdate(.time, now: now) {
                     if let remaining = remaining {
                         timeText = formatTime(max(0, remaining))
                     } else {
                         timeText = formatTime(elapsed)
                     }
                 }
-                if throttler.shouldUpdate(.elapsed, now: now) {
+                if engine.isReconcilingForeground || throttler.shouldUpdate(.elapsed, now: now) {
                     elapsedTimeText = formatTime(elapsed)
                 }
             } else {
-                if throttler.shouldUpdate(.time, now: now) {
+                if engine.isReconcilingForeground || throttler.shouldUpdate(.time, now: now) {
                     timeText = formatTime(engine.intervalRemaining(at: elapsed) ?? elapsed)
                 }
 
                 // EMOM: update total elapsed display
                 if timerConfiguration.timerType == .emom,
-                   throttler.shouldUpdate(.elapsed, now: now) {
+                   engine.isReconcilingForeground || throttler.shouldUpdate(.elapsed, now: now) {
                     emomElapsedTimeText = formatTime(elapsed)
                 }
             }
 
-            if throttler.shouldUpdate(.round, now: now) {
+            if engine.isReconcilingForeground || throttler.shouldUpdate(.round, now: now) {
                 let currentRoundElapsed = roundTracker.getCurrentRoundElapsed(currentElapsed: elapsed)
                 currentRoundTimeText = formatTime(currentRoundElapsed)
             }
 
-            audioCoordinator.updateNowPlaying(
-                timeText: timeText,
-                isResting: false,
-                restText: ""
-            )
+            if !engine.isReconcilingForeground {
+                audioCoordinator.updateNowPlaying(
+                    timeText: timeText,
+                    isResting: false,
+                    restText: ""
+                )
+            }
 
             workoutState.elapsedSeconds = elapsed
             workoutState.lastUpdateTimestamp = Date()
@@ -402,12 +414,11 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
             currentInterval = engine.currentInterval
         }
 
-        // Delegate side effects to coordinators
-        hapticCoordinator.handleEvent(event)
-        audioCoordinator.handleEvent(event, workoutCompleted: engine.completion == .completed)
-
-        // VoiceOver announcements for key events
-        announceEventForVoiceOver(event)
+        if !engine.isReconcilingForeground {
+            hapticCoordinator.handleEvent(event)
+            audioCoordinator.handleEvent(event, workoutCompleted: engine.completion == .completed)
+            announceEventForVoiceOver(event)
+        }
 
         // Handle set completion
         if event == .setComplete {
@@ -437,7 +448,7 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
         currentSet = engine.currentSetNumber
 
         // Save state on state transitions
-        if newState == .resting || newState == .running {
+        if !engine.isReconcilingForeground && (newState == .resting || newState == .running) {
             saveState()
         }
 

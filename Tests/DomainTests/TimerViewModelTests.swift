@@ -1,5 +1,6 @@
 import XCTest
 import Combine
+import UIKit
 @testable import WorkoutTimer
 
 final class TimerViewModelTests: XCTestCase {
@@ -162,6 +163,68 @@ final class TimerViewModelTests: XCTestCase {
         workout.timer.finishTapped()
 
         try workout.checkResult(completed: true, duration: 50, firstSplit: 5)
+    }
+
+    func testForegroundRecoveryCarriesTimeAcrossWorkRestAndIntervals() throws {
+        let workout = FinishHarness(configuration: TimerConfiguration(
+            timerType: .emom, numIntervals: 3, intervalDurationSeconds: 20,
+            numSets: 2, restDurationSeconds: 15
+        ))
+        workout.startAfterCountdown()
+        workout.advance(by: 5)
+        workout.timer.completeRound()
+        workout.enterBackground()
+        workout.advance(by: 99)
+        XCTAssertEqual(workout.timer.currentSet, 1)
+
+        workout.enterForeground()
+
+        XCTAssertEqual(workout.timer.state, .running)
+        XCTAssertEqual(workout.timer.currentSet, 2)
+        XCTAssertEqual(workout.timer.currentInterval, 2)
+        XCTAssertEqual(workout.timer.emomElapsedTimeText, "00:29")
+        XCTAssertEqual(workout.timer.timeText, "00:11")
+        let snapshot = try XCTUnwrap(workout.savedState)
+        XCTAssertEqual(snapshot.elapsedSeconds, 29)
+        XCTAssertEqual(snapshot.currentSet, 2)
+        XCTAssertEqual(snapshot.currentInterval, 2)
+        XCTAssertEqual(snapshot.progress?.setDurations.first?.restTime, 15)
+    }
+
+    func testForegroundRecoveryFinalizesExpiredWorkoutOnce() throws {
+        let workout = FinishHarness(configuration: TimerConfiguration(
+            timerType: .amrap, durationSeconds: 20, numSets: 2, restDurationSeconds: 10
+        ))
+        workout.startAfterCountdown()
+        workout.advance(by: 5)
+        workout.timer.completeRound()
+        workout.enterBackground()
+        workout.advance(by: 100)
+        XCTAssertNil(workout.timer.result)
+
+        workout.enterForeground()
+        workout.enterBackground()
+        workout.enterForeground()
+
+        try workout.checkResult(completed: true, duration: 50, firstSplit: 5)
+        XCTAssertNil(workout.savedState)
+    }
+
+    func testForegroundRecoveryLeavesPausedWorkoutPaused() throws {
+        let workout = FinishHarness(configuration: TimerConfiguration(
+            timerType: .amrap, durationSeconds: 20
+        ))
+        workout.startAfterCountdown()
+        workout.advance(by: 5)
+        workout.timer.pauseTapped()
+        workout.enterBackground()
+        workout.advance(by: 100)
+
+        workout.enterForeground()
+
+        XCTAssertEqual(workout.timer.state, .paused)
+        XCTAssertNil(workout.timer.result)
+        XCTAssertEqual(try XCTUnwrap(workout.savedState).elapsedSeconds, 5)
     }
 
     func testStopEarlyPublishesAndSavesOneIncompleteResult() throws {
@@ -399,6 +462,19 @@ private final class FinishHarness {
     func advance(by seconds: TimeInterval) {
         clock.time.addTimeInterval(seconds)
         engine.tick()
+    }
+
+    var savedState: WorkoutState? {
+        WorkoutStateManager(userDefaults: defaults).loadState()
+    }
+
+    func enterBackground() {
+        NotificationCenter.default.post(name: UIApplication.willResignActiveNotification, object: nil)
+        NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+    }
+
+    func enterForeground() {
+        NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
     }
 
     func checkResult(completed: Bool, duration: TimeInterval, firstSplit: TimeInterval) throws {
