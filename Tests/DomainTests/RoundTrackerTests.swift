@@ -43,6 +43,31 @@ final class RoundTrackerTests: XCTestCase {
         XCTAssertEqual(split3.splitTime, 7.0, accuracy: 0.001)
     }
 
+    func testCompletedRoundDeltaUsesOnlyCompletedRoundsWithinCurrentSet() {
+        let tracker = RoundTracker(numSets: 2)
+
+        tracker.completeRound(currentElapsed: 45)
+        XCTAssertNil(tracker.latestCompletedRoundDelta)
+
+        tracker.completeRound(currentElapsed: 95)
+        XCTAssertEqual(tracker.latestCompletedRoundDelta, 5)
+
+        tracker.completeRound(currentElapsed: 143)
+        XCTAssertEqual(tracker.latestCompletedRoundDelta, -2)
+
+        tracker.completeRound(currentElapsed: 191)
+        XCTAssertEqual(tracker.latestCompletedRoundDelta, 0)
+
+        XCTAssertTrue(tracker.undoLastRound())
+        XCTAssertEqual(tracker.latestCompletedRoundDelta, -2)
+        tracker.completeRound(currentElapsed: 192)
+        XCTAssertEqual(tracker.latestCompletedRoundDelta, 1)
+
+        tracker.resetForNewSet()
+        tracker.completeRound(currentElapsed: 30)
+        XCTAssertNil(tracker.latestCompletedRoundDelta)
+    }
+
     // MARK: - undoLastRound()
 
     func testUndoLastRoundDecrementsCount() {

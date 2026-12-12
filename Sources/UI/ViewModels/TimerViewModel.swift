@@ -65,6 +65,10 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
     // MARK: - Last Round Tracking (for display)
     @Published var lastRoundSplitTime: TimeInterval? = nil
 
+    var latestCompletedRoundDelta: TimeInterval? {
+        roundTracker.latestCompletedRoundDelta
+    }
+
     // Computed property for delta (current round vs last round)
     var currentRoundVsLastDelta: TimeInterval? {
         guard let lastSplit = lastRoundSplitTime, state == .running else { return nil }

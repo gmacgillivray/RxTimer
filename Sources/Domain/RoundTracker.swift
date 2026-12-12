@@ -8,6 +8,13 @@ final class RoundTracker {
     private(set) var lastRoundSplitTime: TimeInterval?
     private(set) var roundCount: Int = 0
 
+    var latestCompletedRoundDelta: TimeInterval? {
+        guard currentSetRounds.count >= 2 else { return nil }
+        let latest = currentSetRounds[currentSetRounds.count - 1].splitTime
+        let previous = currentSetRounds[currentSetRounds.count - 2].splitTime
+        return latest - previous
+    }
+
     // MARK: - Initialization
     init(numSets: Int, restoredState: WorkoutState? = nil) {
         self.allRoundSplits = restoredState?.progress?.completedRoundSplits
