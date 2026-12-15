@@ -74,3 +74,112 @@ struct PacingStatsView: View {
         }
     }
 }
+
+/// A reserved area below the workout controls. Recent splits appear first.
+struct LiveSplitsPanel: View {
+    let roundSplitSets: [[RoundSplitData]]
+    let isLandscape: Bool
+    let accentColor: Color
+    let isExpanded: Bool
+    let onToggle: () -> Void
+
+    private var displayedSets: [(offset: Int, element: [RoundSplitData])] {
+        roundSplitSets.enumerated().reversed().filter { !$0.element.isEmpty }
+    }
+
+    var body: some View {
+        Group {
+            if isLandscape {
+                HStack(spacing: 8) {
+                    toggle
+                    if isExpanded {
+                        splitList
+                    } else {
+                        Spacer(minLength: 0)
+                    }
+                }
+            } else {
+                VStack(spacing: 0) {
+                    toggle
+                    if isExpanded {
+                        splitList
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .background(.regularMaterial)
+    }
+
+    private var toggle: some View {
+        Button(action: onToggle) {
+            Label("Splits", systemImage: isExpanded ? "chevron.down" : "list.bullet")
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, 12)
+                .frame(minHeight: 44)
+        }
+        .tint(accentColor)
+        .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
+    }
+
+    @ViewBuilder
+    private var splitList: some View {
+        if displayedSets.isEmpty {
+            Text("No rounds logged")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 12)
+                .padding(.bottom, isLandscape ? 0 : 8)
+        } else if isLandscape {
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 16) {
+                    splitRows
+                }
+                .padding(.horizontal, 12)
+            }
+            .frame(height: 54)
+        } else {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 8) {
+                    splitRows
+                }
+                .padding(.horizontal, 12)
+            }
+            .frame(height: 108)
+        }
+    }
+
+    private var splitRows: some View {
+        ForEach(displayedSets, id: \.offset) { set in
+            ForEach(set.element.indices.reversed(), id: \.self) { index in
+                let round = set.element[index]
+                let previous = index > 0 ? set.element[index - 1] : nil
+                splitRow(round, setNumber: set.offset + 1, previous: previous)
+            }
+        }
+    }
+
+    private func splitRow(_ round: RoundSplitData, setNumber: Int, previous: RoundSplitData?) -> some View {
+        let delta = previous.map { (round.splitTime - $0.splitTime).rounded(.towardZero) }
+        let title = roundSplitSets.count > 1 ? "Set \(setNumber) · Round \(round.roundNumber)" : "Round \(round.roundNumber)"
+        let spoken = [
+            title,
+            "Split \(TimeFormatter.formatForVoiceOver(round.splitTime))",
+            "Set elapsed \(TimeFormatter.formatForVoiceOver(round.cumulativeTime))",
+            delta.map(TimeFormatter.formatDeltaForVoiceOver)
+        ].compactMap { $0 }.joined(separator: ". ")
+
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .fontWeight(.semibold)
+            Text("Split \(TimeFormatter.format(round.splitTime)) · Set elapsed \(TimeFormatter.format(round.cumulativeTime))")
+            if let delta {
+                Text(TimeFormatter.formatDelta(delta))
+            }
+        }
+        .font(.caption.monospacedDigit())
+        .foregroundStyle(.primary)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
+    }
+}

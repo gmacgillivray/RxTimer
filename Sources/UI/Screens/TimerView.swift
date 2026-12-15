@@ -7,6 +7,7 @@ struct TimerView: View {
     @Environment(\.horizontalSizeClass) var horizontalSizeClass
     @Environment(\.verticalSizeClass) var verticalSizeClass
     @State private var areDetailsExpanded: Bool = false
+    @State private var areSplitsExpanded = false
     @State private var timeDisplayPressed: Bool = false
     @State private var isWiderThanTall: Bool = false
     @State private var pausePulse: Bool = false
@@ -94,6 +95,28 @@ struct TimerView: View {
             isWiderThanTall = newSize.width > newSize.height
         }
         } // GeometryReader
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if viewModel.state == .running || viewModel.state == .paused || viewModel.state == .resting {
+                LiveSplitsPanel(
+                    roundSplitSets: areSplitsExpanded ? viewModel.liveRoundSplitSets : [],
+                    isLandscape: isWiderThanTall,
+                    accentColor: accentColorForTimerType,
+                    isExpanded: areSplitsExpanded
+                ) {
+                    withAnimation {
+                        areSplitsExpanded.toggle()
+                        if areSplitsExpanded {
+                            areDetailsExpanded = false
+                        }
+                    }
+                }
+            }
+        }
+        .onChange(of: areDetailsExpanded) { expanded in
+            if expanded {
+                areSplitsExpanded = false
+            }
+        }
         .navigationTitle(viewModel.timerTypeDisplayName)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(viewModel.state != .idle)
