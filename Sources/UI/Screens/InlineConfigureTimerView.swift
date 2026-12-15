@@ -132,7 +132,7 @@ struct InlineConfigureTimerView: View {
 
     // MARK: - For Time Settings
     private var forTimeSection: some View {
-        ConfigurationCard(title: "Time Cap") {
+        ConfigurationCard {
             InlineOptionalTimePicker(
                 title: "Time Cap",
                 selection: Binding(
@@ -161,7 +161,7 @@ struct InlineConfigureTimerView: View {
         ConfigurationCard(title: "Work Intervals") {
             VStack(spacing: 16) {
                 BigStepper(
-                    title: "Intervals",
+                    title: "Interval Count",
                     value: Binding(
                         get: { configuration.numIntervals ?? 10 },
                         set: { configuration.numIntervals = $0 }
@@ -173,24 +173,25 @@ struct InlineConfigureTimerView: View {
                 Divider()
                 
                 InlineTimePicker(
-                    title: "Interval Duration",
+                    title: "Interval Length",
                     selection: Binding(
                         get: { configuration.intervalDurationSeconds ?? 60 },
                         set: { configuration.intervalDurationSeconds = $0 }
                     )
                 )
                 
-                if let total = configuration.plannedWorkoutDurationSeconds {
+                if let count = configuration.numIntervals,
+                   let length = configuration.intervalDurationSeconds,
+                   let work = configuration.totalDurationSeconds,
+                   let total = configuration.plannedWorkoutDurationSeconds {
                     Divider()
-                    HStack {
-                        Text("Total Workout Time")
-                            .font(horizontalSizeClass == .regular ? .system(size: 20, weight: .medium) : .body.weight(.medium))
-                            .foregroundColor(.primary)
-                        Spacer()
-                        Text(formatSeconds(total))
-                            .font(horizontalSizeClass == .regular ? .system(size: 18, weight: .medium) : .body.weight(.medium))
-                            .foregroundColor(.secondary)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("\(count) × \(formatClock(length)) = \(formatClock(work)) work per set")
+                        Text("\(formatClock(total)) planned total, including any rest")
                     }
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 4)
                 }
             }
@@ -216,29 +217,23 @@ struct InlineConfigureTimerView: View {
                     color: iconColor
                 )
 
-                if configuration.numSets > 1 {
-                    Divider()
-                    InlineTimePicker(
-                        title: "Rest Between Sets",
-                        selection: Binding(
-                            get: { configuration.restDurationSeconds ?? 0 },
-                            set: { configuration.restDurationSeconds = $0 }
-                        )
-                    )
-                }
+                Divider()
+                InlineTimePicker(
+                    title: "Rest Between Sets",
+                    selection: Binding(
+                        get: { configuration.restDurationSeconds ?? 0 },
+                        set: { configuration.restDurationSeconds = $0 }
+                    ),
+                    isAvailable: configuration.numSets > 1,
+                    unavailableReason: "Needs 2+ sets"
+                )
             }
         }
     }
 
     // MARK: - Helpers
-    private func formatSeconds(_ seconds: Int) -> String {
-        let mins = seconds / 60
-        let secs = seconds % 60
-        if secs == 0 {
-            return "\(mins) min"
-        } else {
-            return String(format: "%d:%02d", mins, secs)
-        }
+    private func formatClock(_ seconds: Int) -> String {
+        String(format: "%d:%02d", seconds / 60, seconds % 60)
     }
 }
 
@@ -282,24 +277,26 @@ struct ConfigurationHeader: View {
 }
 
 struct ConfigurationCard<Content: View>: View {
-    let title: String
+    let title: String?
     let content: Content
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     private var isIPad: Bool { horizontalSizeClass == .regular }
 
-    init(title: String, @ViewBuilder content: () -> Content) {
+    init(title: String? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
         self.content = content()
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(title.uppercased())
-                .font(isIPad ? .footnote.weight(.bold) : .caption.weight(.bold))
-                .foregroundColor(.secondary)
-                .padding(.leading, 4)
+            if let title {
+                Text(title.uppercased())
+                    .font(isIPad ? .footnote.weight(.bold) : .caption.weight(.bold))
+                    .foregroundColor(.secondary)
+                    .padding(.leading, 4)
+            }
 
             VStack {
                 content
@@ -347,6 +344,8 @@ struct StickyStartButton: View {
 struct InlineTimePicker: View {
     let title: String
     @Binding var selection: Int
+    var isAvailable: Bool = true
+    var unavailableReason: String? = nil
     @State private var isExpanded: Bool = false
     @State private var minutes: Int = 0
     @State private var seconds: Int = 0
@@ -369,22 +368,40 @@ struct InlineTimePicker: View {
                         .foregroundColor(.primary)
                     Spacer()
                     HStack {
-                        Text(formatSeconds(selection))
-                            .font(isIPad ? .system(size: 18) : .body)
+                        ZStack(alignment: .trailing) {
+                            Text(formatSeconds(selection))
+                                .opacity(isAvailable ? 1 : 0)
+                                .accessibilityHidden(!isAvailable)
+                            if let unavailableReason {
+                                Text(unavailableReason)
+                                    .opacity(isAvailable ? 0 : 1)
+                                    .accessibilityHidden(isAvailable)
+                            }
+                        }
+                        .font(isIPad ? .system(size: 18) : .body)
                         Image(systemName: "chevron.right")
                             .font(isIPad ? .footnote : .caption)
                             .rotationEffect(.degrees(isExpanded ? 90 : 0))
                             .foregroundColor(.gray)
+                            .opacity(isAvailable ? 1 : 0)
+                            .accessibilityHidden(true)
                     }
                     .foregroundColor(.secondary)
                 }
                 .padding(.vertical, isIPad ? 12 : 8)
+                .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .disabled(!isAvailable)
+            .onChange(of: isAvailable) { available in
+                if !available {
+                    isExpanded = false
+                }
+            }
 
             // Expanded Content
-            if isExpanded {
+            if isExpanded && isAvailable {
                 VStack(spacing: 16) {
                     Divider()
                     HStack {
@@ -476,7 +493,7 @@ struct InlineOptionalTimePicker: View {
                             Text(formatSeconds(val))
                                 .font(isIPad ? .system(size: 18) : .body)
                         } else {
-                            Text("No Time Cap")
+                            Text("No Cap")
                                 .font(isIPad ? .system(size: 18) : .body)
                         }
                         Image(systemName: "chevron.right")
