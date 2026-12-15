@@ -1,5 +1,9 @@
 # RxTimer UX Improvement - Learnings
 
+## Workout mode colours
+
+Carry the mode accent from selection and setup through countdown, the active timer, rest, and results. For Time uses blue, AMRAP uses orange, and EMOM uses violet. Use the accent for clock framing and routine controls. Keep the primary clock digits high contrast. Reserve outcome colours for compact indicators with explicit labels, such as a green checkmark beside “Workout Complete”. Check contrast in portrait and landscape.
+
 ## Patterns That Worked Well
 
 ### Shared extracted views for orientation support

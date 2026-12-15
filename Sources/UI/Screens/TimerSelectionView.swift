@@ -417,11 +417,7 @@ struct TimerSelectionView: View {
     }
 
     private func timerColor(for timerType: TimerType) -> Color {
-        switch timerType {
-        case .forTime: return Color("AccentColor")
-        case .amrap: return .orange
-        case .emom: return .blue
-        }
+        timerType.workoutAccent
     }
 
     private func formatWorkoutSummary(_ workout: WorkoutSummaryData) -> String {
@@ -475,3 +471,14 @@ struct TimerSelectionView_Previews: PreviewProvider {
     }
 }
 #endif
+
+// Shared by setup, live workouts, and results.
+extension TimerType {
+    var workoutAccent: Color {
+        switch self {
+        case .forTime: return Color("AccentColor")
+        case .amrap: return .orange
+        case .emom: return Color(red: 180.0 / 255, green: 140.0 / 255, blue: 1)
+        }
+    }
+}

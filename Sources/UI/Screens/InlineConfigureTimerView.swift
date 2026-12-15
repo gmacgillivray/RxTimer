@@ -115,11 +115,7 @@ struct InlineConfigureTimerView: View {
     }
 
     private var iconColor: Color {
-        switch timerType {
-        case .forTime: return .accentColor
-        case .amrap: return .orange
-        case .emom: return .blue
-        }
+        timerType.workoutAccent
     }
 
     private var subtitle: String {
