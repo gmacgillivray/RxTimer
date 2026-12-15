@@ -16,7 +16,7 @@ final class WorkoutRepeatUITests: XCTestCase {
             skipCountdown(in: app)
         }
         endWorkout(in: app)
-        app.buttons["Finish and return to home"].tap()
+        finishAndReturnHome(in: app)
     }
 
     func testRepeatAfterRecoveryStartsFreshSession() {
@@ -39,7 +39,14 @@ final class WorkoutRepeatUITests: XCTestCase {
         app.buttons["Repeat this workout"].tap()
         skipCountdown(in: app)
         endWorkout(in: app)
+        finishAndReturnHome(in: app)
+    }
+
+    private func finishAndReturnHome(in app: XCUIApplication) {
         app.buttons["Finish and return to home"].tap()
+        XCTAssertTrue(app.staticTexts["FOR TIME"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["endWorkoutEarly"].exists)
+        XCTAssertFalse(app.buttons["Repeat this workout"].exists)
     }
 
     private func startForTime(in app: XCUIApplication) {
