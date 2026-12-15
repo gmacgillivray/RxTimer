@@ -6,6 +6,7 @@
 - Produce one finalized result per workout. Summary and Core Data history must agree on workout identity, outcome, elapsed time, and logged splits. Check repeated finish actions for duplicate results.
 - Preserve the active workout across recovery. Cover the real save/reload boundary when changing persistence, and keep older snapshots readable. Verify affected save triggers, including pause, backgrounding, set transitions, and round logging.
 - Reuse existing navigation and controls across portrait and landscape. Inject the clock and storage for focused checks. See [architecture learnings](Docs/LEARNINGS.md) and [UX learnings](Docs/UX_LEARNINGS.md).
+- Give each displayed timing metric an explicit reference point. Compare completed rounds using completed splits from the same set. Verify the clock and primary controls stay visible and tappable when timing details or transient feedback appear.
 
 ## Verification loops
 

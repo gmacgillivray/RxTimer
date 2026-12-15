@@ -24,6 +24,10 @@ When removing the autosave timer, it was important to verify that all meaningful
 
 ## Architecture Notes
 
+### Round timing reference points
+
+A split is the duration of a round. A cumulative split is the elapsed work time in its set at the round boundary. Workout elapsed can also include actual between-set rest. Preserve those meanings through the live view, finalized result, and history. After a round is logged, the in-progress round clock starts again at zero. Use the two completed splits in the same set for the completion delta, and show a neutral result when they tie at display precision.
+
 ### File organization
 - **Domain layer** (`Sources/Domain/`): Pure logic, no UIKit/SwiftUI imports. `TimerEngine`, `RoundTracker`, models.
 - **UI layer** (`Sources/UI/`): Views, ViewModels, utilities. `TimeFormatter` and `DisplayThrottler` live here since they serve UI concerns.
