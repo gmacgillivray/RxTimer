@@ -2,11 +2,11 @@ import Foundation
 import Combine
 
 class AudioCoordinator {
-    private let audio: AudioService
+    private let audio: WorkoutCuePlaying
     private let backgroundAudio: BackgroundAudioService
     private let settings: SettingsManager
 
-    init(audioService: AudioService = .shared, backgroundAudioService: BackgroundAudioService = .shared, settings: SettingsManager = .shared) {
+    init(audioService: WorkoutCuePlaying = AudioService.shared, backgroundAudioService: BackgroundAudioService = .shared, settings: SettingsManager = .shared) {
         self.audio = audioService
         self.backgroundAudio = backgroundAudioService
         self.settings = settings
@@ -42,7 +42,7 @@ class AudioCoordinator {
         case .pause:
             backgroundAudio.stop()
         case .finish:
-            let playsCompletionCue = timerType == .emom && settings.audioEnabled && workoutCompleted
+            let playsCompletionCue = settings.audioEnabled && workoutCompleted
             backgroundAudio.stop(keepingSessionActive: playsCompletionCue)
             backgroundAudio.clearNowPlaying()
             if playsCompletionCue {
@@ -103,16 +103,10 @@ class AudioCoordinator {
             case 1: audio.play(sound: "one")
             default: break
             }
-        case .start:
-            if timerType == .emom {
-                audio.play(.go)
-            } else {
-                audio.play(sound: "go")
-            }
-        case .intervalTick, .setStart:
-            if timerType == .emom { audio.play(.go) }
-        case .restStart where timerType == .emom:
-            audio.play(.rest)
+        case .start, .intervalTick, .setStart:
+            audio.play(.go, onFinished: nil)
+        case .restStart:
+            audio.play(.rest, onFinished: nil)
         default:
             break
         }

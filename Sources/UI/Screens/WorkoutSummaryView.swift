@@ -21,7 +21,7 @@ struct WorkoutSummaryView: View {
         ZStack {
             // Background gradient
             LinearGradient(
-                colors: [Color("SecondaryBackground"), Color.black, Color.black],
+                colors: [summaryAccent.opacity(0.16), Color.black, Color.black],
                 startPoint: .top,
                 endPoint: .bottom
             )
@@ -60,7 +60,7 @@ struct WorkoutSummaryView: View {
                                     .fill(Color("CardBackground"))
                                     .overlay(
                                         RoundedRectangle(cornerRadius: 16)
-                                            .stroke(modeAccent.opacity(0.5), lineWidth: 1.5)
+                                            .stroke(summaryAccent.opacity(0.5), lineWidth: 1.5)
                                     )
                             )
                             .foregroundColor(.white)
@@ -81,12 +81,12 @@ struct WorkoutSummaryView: View {
                             RoundedRectangle(cornerRadius: 16)
                                 .fill(
                                     LinearGradient(
-                                        colors: [modeAccent.opacity(0.28), modeAccent.opacity(0.14)],
+                                        colors: [summaryAccent.opacity(0.28), summaryAccent.opacity(0.14)],
                                         startPoint: .topLeading,
                                         endPoint: .bottomTrailing
                                     )
                                 )
-                                .shadow(color: modeAccent.opacity(0.4), radius: 12, x: 0, y: 6)
+                                .shadow(color: summaryAccent.opacity(0.4), radius: 12, x: 0, y: 6)
                         )
                         .foregroundColor(.white)
                     }
@@ -98,7 +98,7 @@ struct WorkoutSummaryView: View {
         .preferredColorScheme(.dark)
     }
 
-    private var modeAccent: Color {
-        data.configuration.timerType.workoutAccent
+    private var summaryAccent: Color {
+        data.wasCompleted ? .green : .orange
     }
 }

@@ -42,6 +42,58 @@ final class WorkoutRepeatUITests: XCTestCase {
         finishAndReturnHome(in: app)
     }
 
+    func testRoundLayoutAndSkipRestWithSplitsOpen() {
+        let app = XCUIApplication()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        app.launch()
+
+        let mode = app.staticTexts["FOR TIME"].firstMatch
+        XCTAssertTrue(mode.waitForExistence(timeout: 5))
+        mode.tap()
+        app.buttons["Increase Sets"].tap()
+        app.buttons["Start Workout"].tap()
+        skipCountdown(in: app)
+
+        let round = app.buttons["Tap to complete round 1"]
+        let clock = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Elapsed Time: ")).firstMatch
+        XCTAssertTrue(round.isHittable)
+        XCTAssertTrue(clock.exists)
+        XCTAssertGreaterThan(round.frame.midX, clock.frame.midX)
+        XCTAssertLessThan(round.frame.width, 220)
+        attachScreenshot("Landscape round control")
+
+        XCUIDevice.shared.orientation = .portrait
+        expectation(for: NSPredicate { _, _ in round.frame.midY > clock.frame.midY }, evaluatedWith: nil)
+        waitForExpectations(timeout: 5)
+        attachScreenshot("Portrait round control")
+        round.tap()
+
+        app.buttons["Splits"].tap()
+        let split = app.descendants(matching: .any).matching(
+            NSPredicate(format: "label BEGINSWITH %@", "Set 1, round 1. Split")
+        ).firstMatch
+        XCTAssertTrue(split.waitForExistence(timeout: 5))
+        app.buttons["Complete Set 1 of 2"].tap()
+        let skipRest = app.buttons["Skip Rest and Start Next Set"]
+        XCTAssertTrue(skipRest.waitForExistence(timeout: 5))
+        XCTAssertTrue(skipRest.isHittable)
+        attachScreenshot("Rest with split table open")
+        skipRest.tap()
+        XCTAssertTrue(app.buttons["Pause workout"].waitForExistence(timeout: 5))
+        XCTAssertFalse(skipRest.exists)
+
+        endWorkout(in: app)
+        finishAndReturnHome(in: app)
+    }
+
+    private func attachScreenshot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     private func finishAndReturnHome(in app: XCUIApplication) {
         app.buttons["Finish and return to home"].tap()
         XCTAssertTrue(app.staticTexts["FOR TIME"].firstMatch.waitForExistence(timeout: 5))

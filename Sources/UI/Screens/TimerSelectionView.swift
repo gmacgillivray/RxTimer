@@ -472,13 +472,13 @@ struct TimerSelectionView_Previews: PreviewProvider {
 }
 #endif
 
-// Shared by setup, live workouts, and results.
+// Shared by the home cards, setup, live workouts, and results.
 extension TimerType {
     var workoutAccent: Color {
         switch self {
         case .forTime: return Color("AccentColor")
         case .amrap: return .orange
-        case .emom: return Color(red: 180.0 / 255, green: 140.0 / 255, blue: 1)
+        case .emom: return Color(red: 157.0 / 255, green: 101.0 / 255, blue: 224.0 / 255)
         }
     }
 }

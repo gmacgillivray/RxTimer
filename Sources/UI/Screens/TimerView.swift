@@ -99,7 +99,6 @@ struct TimerView: View {
             if viewModel.state == .running || viewModel.state == .paused || viewModel.state == .resting {
                 LiveSplitsPanel(
                     roundSplitSets: areSplitsExpanded ? viewModel.liveRoundSplitSets : [],
-                    isLandscape: isWiderThanTall,
                     accentColor: accentColorForTimerType,
                     isExpanded: areSplitsExpanded
                 ) {
@@ -138,6 +137,9 @@ struct TimerView: View {
         .overlay(alignment: .topTrailing) {
             if viewModel.state == .running {
                 timerAction("Pause", icon: "pause.fill", accessibilityLabel: "Pause workout", action: viewModel.pauseTapped)
+                    .padding(.trailing, 12)
+            } else if viewModel.state == .resting {
+                timerAction("Skip Rest", icon: "forward.fill", accessibilityLabel: "Skip Rest and Start Next Set", action: viewModel.skipRest)
                     .padding(.trailing, 12)
             } else if viewModel.state == .paused {
                 timerAction("Resume", icon: "play.fill", accessibilityLabel: "Resume workout", action: viewModel.resumeTapped)
@@ -240,7 +242,7 @@ struct TimerView: View {
 
     // MARK: - Countdown View
     private var countdownView: some View {
-        VStack(spacing: 40) {
+        VStack(spacing: isLandscape ? 12 : 28) {
             Spacer()
 
             Text(viewModel.state == .countdownPaused ? "Paused" : "Get Ready")
@@ -250,7 +252,7 @@ struct TimerView: View {
 
             ZStack {
                 Text(viewModel.countdownText)
-                    .font(.system(size: horizontalSizeClass == .regular ? 240 : 120, weight: .bold, design: .rounded))
+                    .font(.system(size: isLandscape ? (isIPadLandscape ? 140 : 72) : (horizontalSizeClass == .regular ? 200 : 100), weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .foregroundColor(accentColorForTimerType)
                     .accessibilityLabel("Starting in \(viewModel.countdownText) seconds")
@@ -335,36 +337,6 @@ struct TimerView: View {
             }
 
             Spacer()
-
-            // Skip rest button
-            Button(action: {
-                viewModel.skipRest()
-            }) {
-                HStack(spacing: 8) {
-                    Image(systemName: "forward.fill")
-                        .font(.system(size: 18, weight: .semibold))
-                    Text("Skip Rest")
-                        .font(.system(size: 18, weight: .bold, design: .rounded))
-                }
-                .frame(maxWidth: .infinity, minHeight: 60)
-                .background(
-                    RoundedRectangle(cornerRadius: 16)
-                        .fill(
-                            LinearGradient(
-                                colors: [accentColorForTimerType.opacity(0.28), accentColorForTimerType.opacity(0.14)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .shadow(color: accentColorForTimerType.opacity(0.25), radius: 12, x: 0, y: 6)
-                )
-                .foregroundColor(.white)
-            }
-            .padding(.horizontal)
-            .accessibilityLabel("Skip Rest and Start Next Set")
-
-            Spacer()
-                .frame(height: 50)
         }
         .padding()
     }
@@ -423,7 +395,8 @@ struct TimerView: View {
                                 .font(.system(size: 20))
                                 .foregroundColor(accentColorForTimerType)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 52)
                         .background(
                             RoundedRectangle(cornerRadius: 14)
                                 .fill(Color("CardBackground"))
@@ -447,7 +420,7 @@ struct TimerView: View {
                 Spacer()
                     .frame(height: 20)
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: isIPadLandscape ? 280 : 220)
         }
         .padding(.horizontal)
         .padding(.top, isIPadLandscape ? 52 : 0)
@@ -720,8 +693,8 @@ struct TimerView: View {
     }
 
     private var restTimerFontSize: CGFloat {
-        // iPad: 240 (double), iPhone: 120
-        horizontalSizeClass == .regular ? 240 : 120
+        if isLandscape { return isIPadLandscape ? 140 : 72 }
+        return horizontalSizeClass == .regular ? 200 : 100
     }
 
     private var progressRingSize: CGFloat {
