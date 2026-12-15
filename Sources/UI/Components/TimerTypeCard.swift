@@ -130,11 +130,7 @@ struct TimerTypeCard: View {
     }
 
     private var iconColor: Color {
-        switch timerType {
-        case .forTime: return Color("AccentColor")
-        case .amrap: return .orange
-        case .emom: return .blue
-        }
+        timerType.workoutAccent
     }
 
     /// User-focused description of when to use this timer

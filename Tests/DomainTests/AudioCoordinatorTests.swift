@@ -72,6 +72,31 @@ final class AudioCoordinatorTests: XCTestCase {
         coordinator.handleEvent(.countdown(1))
     }
 
+    func testEveryTimerModePlaysWorkoutCues() {
+        for mode in [TimerType.forTime, .amrap, .emom] {
+            let audio = CueRecorder()
+            let coordinator = AudioCoordinator(audioService: audio, settings: settings)
+            coordinator.configure(timerType: mode, numSets: 2)
+            coordinator.handleEvent(.start)
+            coordinator.handleEvent(.restStart)
+            coordinator.handleEvent(.setStart)
+            coordinator.handleEvent(.finish)
+            XCTAssertEqual(audio.cues, [.go, .rest, .go, .complete], mode.displayName)
+        }
+    }
+
+    func testAudioDisabledAndEarlyEndDoNotPlayCompletionCue() {
+        let audio = CueRecorder()
+        let coordinator = AudioCoordinator(audioService: audio, settings: settings)
+        coordinator.configure(timerType: .amrap, numSets: 1)
+        coordinator.handleEvent(.finish, workoutCompleted: false)
+        settings.audioEnabled = false
+        coordinator.handleEvent(.start)
+        coordinator.handleEvent(.restStart)
+        coordinator.handleEvent(.finish)
+        XCTAssertTrue(audio.cues.isEmpty)
+    }
+
     // MARK: - Reset
 
     func testReset() {
@@ -103,4 +128,16 @@ final class AudioCoordinatorTests: XCTestCase {
         coordinator.updateNowPlaying(timeText: "05:00", isResting: false, restText: "")
         coordinator.updateNowPlaying(timeText: "", isResting: true, restText: "00:30")
     }
+}
+
+private final class CueRecorder: WorkoutCuePlaying {
+    private(set) var cues: [AudioService.WorkoutCue] = []
+
+    func play(_ cue: AudioService.WorkoutCue, onFinished: (() -> Void)?) {
+        cues.append(cue)
+        onFinished?()
+    }
+
+    func play(sound: String) {}
+    func stopCues() {}
 }

@@ -168,8 +168,18 @@ struct WorkoutSummaryContentView: View {
                             .padding(.horizontal)
                         }
 
-                        // Round split rows
                         VStack(spacing: 6) {
+                            HStack(spacing: 12) {
+                                Text("Round")
+                                Spacer(minLength: 0)
+                                Text("Split").frame(minWidth: 68, alignment: .trailing)
+                                Text("Set elapsed").frame(minWidth: 80, alignment: .trailing)
+                            }
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal)
+                            .accessibilityHidden(true)
+
                             ForEach(setRounds) { split in
                                 roundSplitRow(split)
                             }
@@ -199,36 +209,17 @@ struct WorkoutSummaryContentView: View {
 
             Spacer(minLength: 0)
 
-            splitMetric("Split", time: split.splitTime, color: statusColor)
-            splitMetric("Set elapsed", time: split.setElapsed, color: .white)
+            Text(formatSplitTime(split.splitTime))
+                .foregroundColor(statusColor)
+                .frame(minWidth: 68, alignment: .trailing)
+            Text(split.setElapsed.map(formatSplitTime) ?? "—")
+                .frame(minWidth: 80, alignment: .trailing)
         }
+        .font(.subheadline.weight(.semibold).monospacedDigit())
         .padding(.vertical, 8)
         .padding(.horizontal)
-        .background(
-            RoundedRectangle(cornerRadius: 8)
-                .fill(Color("CardBackground").opacity(0.5))
-        )
-        .accessibilityElement(children: .combine)
-    }
-
-    private func splitMetric(_ label: String, time: TimeInterval?, color: Color) -> some View {
-        VStack(alignment: .trailing, spacing: 2) {
-            Text(label)
-                .font(.caption)
-                .foregroundColor(.secondary)
-            if let time = time {
-                Text(formatSplitTime(time))
-                    .font(.subheadline.weight(.semibold))
-                    .monospacedDigit()
-                    .foregroundColor(color)
-            } else {
-                Text("—")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-                    .accessibilityLabel("Unavailable")
-            }
-        }
-        .frame(minWidth: 68, alignment: .trailing)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Round \(split.roundNumber). Split \(TimeFormatter.formatForVoiceOver(split.splitTime)). Set elapsed \(split.setElapsed.map(TimeFormatter.formatForVoiceOver) ?? "unavailable")")
     }
 
     // MARK: - Computed Properties
@@ -237,7 +228,7 @@ struct WorkoutSummaryContentView: View {
     }
 
     private var statusColor: Color {
-        data.timerType.flatMap(TimerType.init(rawValue:))?.workoutAccent ?? .accentColor
+        showDate ? (data.timerType.flatMap(TimerType.init(rawValue:))?.workoutAccent ?? .accentColor) : outcomeColor
     }
 
     private var outcomeColor: Color {
