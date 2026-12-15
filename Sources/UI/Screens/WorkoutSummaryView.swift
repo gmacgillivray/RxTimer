@@ -3,10 +3,12 @@ import SwiftUI
 public struct RoundSplitDisplay: Equatable {
     public let roundNumber: Int
     public let splitTime: TimeInterval
+    public let setElapsed: TimeInterval?
     
-    public init(roundNumber: Int, splitTime: TimeInterval) {
+    public init(roundNumber: Int, splitTime: TimeInterval, setElapsed: TimeInterval? = nil) {
         self.roundNumber = roundNumber
         self.splitTime = splitTime
+        self.setElapsed = setElapsed
     }
 }
 

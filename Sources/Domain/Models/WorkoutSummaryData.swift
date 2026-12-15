@@ -56,7 +56,8 @@ extension WorkoutSummaryData: WorkoutSummaryDisplayData {
                 WorkoutRoundSplit(
                     id: UUID(),
                     roundNumber: roundDisplay.roundNumber,
-                    splitTime: roundDisplay.splitTime
+                    splitTime: roundDisplay.splitTime,
+                    setElapsed: roundDisplay.setElapsed
                 )
             }
         }
