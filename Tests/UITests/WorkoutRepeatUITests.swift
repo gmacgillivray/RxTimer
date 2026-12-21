@@ -130,7 +130,7 @@ final class WorkoutRepeatUITests: XCTestCase {
 
     private func endWorkout(in app: XCUIApplication) {
         XCTAssertFalse(app.buttons["endWorkoutEarly"].exists)
-        let slider = app.descendants(matching: .any)["Slide to Finish"]
+        let slider = app.buttons["Slide to Finish"]
         XCTAssertTrue(slider.waitForExistence(timeout: 5))
         let thumb = slider.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
             .withOffset(CGVector(dx: 30, dy: 0))
