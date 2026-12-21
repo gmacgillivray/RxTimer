@@ -121,7 +121,7 @@ struct TimerView: View {
         .navigationBarBackButtonHidden(viewModel.state != .idle)
         .preferredColorScheme(.dark)
         .overlay(alignment: .topLeading) {
-            if viewModel.state != .idle && viewModel.state != .finished {
+            if viewModel.state != .idle && viewModel.state != .finished && !shouldShowFinishSlider {
                 Button(action: viewModel.finishTapped) {
                     Label("End early", systemImage: "xmark.circle.fill")
                         .font(.subheadline.weight(.semibold))

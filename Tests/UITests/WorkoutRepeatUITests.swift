@@ -10,6 +10,7 @@ final class WorkoutRepeatUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
         startForTime(in: app)
+        attachScreenshot("Running final set")
         for _ in 0..<2 {
             endWorkout(in: app)
             app.buttons["Repeat this workout"].tap()
@@ -55,6 +56,7 @@ final class WorkoutRepeatUITests: XCTestCase {
         app.buttons["Start Workout"].tap()
         skipCountdown(in: app)
 
+        XCTAssertTrue(app.buttons["endWorkoutEarly"].isHittable)
         let round = app.buttons["Tap to complete round 1"]
         let clock = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Elapsed Time: ")).firstMatch
         XCTAssertTrue(round.isHittable)
@@ -90,6 +92,7 @@ final class WorkoutRepeatUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Pause workout"].waitForExistence(timeout: 5))
         XCTAssertFalse(skipRest.exists)
 
+        XCUIDevice.shared.orientation = .landscapeLeft
         endWorkout(in: app)
         finishAndReturnHome(in: app)
     }
@@ -126,9 +129,12 @@ final class WorkoutRepeatUITests: XCTestCase {
     }
 
     private func endWorkout(in app: XCUIApplication) {
-        let end = app.buttons["endWorkoutEarly"]
-        XCTAssertTrue(end.waitForExistence(timeout: 5))
-        end.tap()
+        XCTAssertFalse(app.buttons["endWorkoutEarly"].exists)
+        let slider = app.descendants(matching: .any)["Slide to Finish"]
+        XCTAssertTrue(slider.waitForExistence(timeout: 5))
+        let thumb = slider.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+            .withOffset(CGVector(dx: 30, dy: 0))
+        thumb.press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)))
         XCTAssertTrue(app.buttons["Repeat this workout"].waitForExistence(timeout: 5))
     }
 }
