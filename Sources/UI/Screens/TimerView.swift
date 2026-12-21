@@ -298,8 +298,8 @@ struct TimerView: View {
 
     // MARK: - Rest Period View
     private var restPeriodView: some View {
-        VStack(spacing: 40) {
-            Spacer()
+        VStack(spacing: horizontalSizeClass == .regular ? 12 : 24) {
+            Spacer().frame(height: 44)
 
             // Rest heading
             VStack(spacing: 12) {
@@ -318,11 +318,14 @@ struct TimerView: View {
             }
 
             // Rest countdown
-            Text(viewModel.restTimeText)
-                .font(.system(size: restTimerFontSize, weight: .bold, design: .rounded))
-                .monospacedDigit()
-                .foregroundColor(accentColorForTimerType)
-                .accessibilityLabel("Rest Time Remaining: \(viewModel.restTimeText)")
+            if horizontalSizeClass == .regular {
+                GeometryReader { geometry in
+                    restClock(fontSize: clockFontSize(in: geometry.size))
+                        .frame(width: geometry.size.width, height: geometry.size.height)
+                }
+            } else {
+                restClock(fontSize: restTimerFontSize)
+            }
 
             // Set indicator
             if viewModel.numSets > 1 {
@@ -336,9 +339,19 @@ struct TimerView: View {
                 }
             }
 
-            Spacer()
+            if horizontalSizeClass != .regular { Spacer() }
         }
         .padding()
+    }
+
+    private func restClock(fontSize: CGFloat) -> some View {
+        Text(viewModel.restTimeText)
+            .font(.system(size: fontSize, weight: .bold, design: .rounded))
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.3)
+            .foregroundColor(accentColorForTimerType)
+            .accessibilityLabel("Rest Time Remaining: \(viewModel.restTimeText)")
     }
 
     // MARK: - Main Timer View
@@ -357,7 +370,7 @@ struct TimerView: View {
         HStack(spacing: 24) {
             // Left side: time display
             VStack(spacing: 8) {
-                Spacer()
+                if horizontalSizeClass != .regular { Spacer() }
                 timeDisplayContent
 
                 if isIPadLandscape && viewModel.state == .running {
@@ -373,7 +386,7 @@ struct TimerView: View {
                     )
                 }
 
-                Spacer()
+                if horizontalSizeClass != .regular { Spacer() }
             }
             .frame(maxWidth: .infinity)
 
@@ -429,9 +442,13 @@ struct TimerView: View {
     // MARK: - Portrait Timer Layout
     private var portraitTimerLayout: some View {
         VStack(spacing: contentSpacing) {
-                Spacer()
-                    .frame(minHeight: topSpacerMinHeight)
-                    .layoutPriority(0.2)
+                if horizontalSizeClass == .regular {
+                    Spacer().frame(height: 44)
+                } else {
+                    Spacer()
+                        .frame(minHeight: topSpacerMinHeight)
+                        .layoutPriority(0.2)
+                }
 
                 timeDisplayContent
                     .padding(.bottom, viewModel.timerType == .forTime ? 0 : 8)
@@ -522,8 +539,9 @@ struct TimerView: View {
                 }
                 .transition(.opacity)
 
-                Spacer()
-                    .layoutPriority(0.8)
+                if horizontalSizeClass != .regular {
+                    Spacer().layoutPriority(0.8)
+                }
 
                 // Control buttons
                 controlButtons
@@ -537,57 +555,16 @@ struct TimerView: View {
     // MARK: - Shared Time Display Content
     private var timeDisplayContent: some View {
         VStack(spacing: 12) {
-            ZStack {
-                // Progress ring (thin, behind digits)
-                if let progress = viewModel.progress, viewModel.state == .running {
-                    Circle()
-                        .stroke(accentColorForTimerType.opacity(0.15), lineWidth: 4)
-                        .frame(width: progressRingSize, height: progressRingSize)
-                    Circle()
-                        .trim(from: 0, to: CGFloat(progress))
-                        .stroke(accentColorForTimerType.opacity(0.6), style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                        .frame(width: progressRingSize, height: progressRingSize)
-                        .rotationEffect(.degrees(-90))
-                        .animation(.linear(duration: 0.25), value: progress)
+            if horizontalSizeClass == .regular {
+                GeometryReader { geometry in
+                    clockFace(
+                        fontSize: clockFontSize(in: geometry.size),
+                        ringSize: min(geometry.size.width, geometry.size.height) * 0.9
+                    )
+                    .frame(width: geometry.size.width, height: geometry.size.height)
                 }
-
-                Text(viewModel.timeText)
-                    .font(.system(size: mainTimerFontSize, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .foregroundColor(.white)
-                    .opacity((viewModel.state == .idle || viewModel.state == .paused) ? 0.3 : 1.0)
-                    .saturation((viewModel.state == .idle || viewModel.state == .paused) ? 0.7 : 1.0)
-                    .accessibilityLabel(viewModel.timerType == .amrap ? "Time Remaining: \(viewModel.timeText)" : "Elapsed Time: \(viewModel.timeText)")
-
-                // Play Icon Overlay (idle)
-                if viewModel.state == .idle {
-                    Image(systemName: "play.fill")
-                        .font(.system(size: isLandscape ? 60 : 100))
-                        .foregroundColor(.white.opacity(0.9))
-                        .shadow(color: .black.opacity(0.4), radius: 10, x: 0, y: 4)
-                }
-
-                // Paused state: pulsing play icon + PAUSED label
-                if viewModel.state == .paused {
-                    VStack(spacing: 8) {
-                        Image(systemName: "play.fill")
-                            .font(.system(size: isLandscape ? 50 : 80))
-                            .foregroundColor(.white.opacity(0.9))
-                            .shadow(color: .black.opacity(0.4), radius: 10, x: 0, y: 4)
-                            .scaleEffect(pausePulse ? 1.1 : 0.95)
-                            .opacity(pausePulse ? 1.0 : 0.6)
-                            .animation(.easeInOut(duration: 1.0).repeatForever(autoreverses: true), value: pausePulse)
-
-                        Text("PAUSED")
-                            .font(.system(size: isLandscape ? 16 : 20, weight: .bold, design: .rounded))
-                            .foregroundColor(.yellow)
-                            .tracking(2)
-                    }
-                    .onAppear { pausePulse = true }
-                    .onDisappear { pausePulse = false }
-                }
+            } else {
+                clockFace(fontSize: mainTimerFontSize, ringSize: progressRingSize)
             }
 
             // "Tap to Start" hint in idle state
@@ -648,6 +625,66 @@ struct TimerView: View {
         .animation(.easeInOut(duration: 0.1), value: timeDisplayPressed)
     }
 
+    private func clockFace(fontSize: CGFloat, ringSize: CGFloat) -> some View {
+        ZStack {
+            // Progress ring (thin, behind digits)
+            if let progress = viewModel.progress, viewModel.state == .running {
+                Circle()
+                    .stroke(accentColorForTimerType.opacity(0.15), lineWidth: 4)
+                    .frame(width: ringSize, height: ringSize)
+                Circle()
+                    .trim(from: 0, to: CGFloat(progress))
+                    .stroke(accentColorForTimerType.opacity(0.6), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                    .frame(width: ringSize, height: ringSize)
+                    .rotationEffect(.degrees(-90))
+                    .animation(.linear(duration: 0.25), value: progress)
+            }
+
+            Text(viewModel.timeText)
+                .font(.system(size: fontSize, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.3)
+                .foregroundColor(.white)
+                .opacity((viewModel.state == .idle || viewModel.state == .paused) ? 0.3 : 1.0)
+                .saturation((viewModel.state == .idle || viewModel.state == .paused) ? 0.7 : 1.0)
+                .accessibilityLabel(viewModel.timerType == .amrap ? "Time Remaining: \(viewModel.timeText)" : "Elapsed Time: \(viewModel.timeText)")
+
+            // Play Icon Overlay (idle)
+            if viewModel.state == .idle {
+                Image(systemName: "play.fill")
+                    .font(.system(size: isLandscape ? 60 : 100))
+                    .foregroundColor(.white.opacity(0.9))
+                    .shadow(color: .black.opacity(0.4), radius: 10, x: 0, y: 4)
+            }
+
+            // Paused state: pulsing play icon + PAUSED label
+            if viewModel.state == .paused {
+                VStack(spacing: 8) {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: isLandscape ? 50 : 80))
+                        .foregroundColor(.white.opacity(0.9))
+                        .shadow(color: .black.opacity(0.4), radius: 10, x: 0, y: 4)
+                        .scaleEffect(pausePulse ? 1.1 : 0.95)
+                        .opacity(pausePulse ? 1.0 : 0.6)
+                        .animation(.easeInOut(duration: 1.0).repeatForever(autoreverses: true), value: pausePulse)
+
+                    Text("PAUSED")
+                        .font(.system(size: isLandscape ? 16 : 20, weight: .bold, design: .rounded))
+                        .foregroundColor(.yellow)
+                        .tracking(2)
+                }
+                .onAppear { pausePulse = true }
+                .onDisappear { pausePulse = false }
+            }
+        }
+    }
+
+    // Scale using the space left after layout of the other workout controls.
+    private func clockFontSize(in size: CGSize) -> CGFloat {
+        max(1, min(size.width * 0.40, size.height * 0.85))
+    }
+
     // MARK: - Secondary Info View
     private var secondaryInfoView: some View {
         VStack(spacing: 8) {
@@ -682,30 +719,17 @@ struct TimerView: View {
     }
 
     private var mainTimerFontSize: CGFloat {
-        if isIPadLandscape { return areDetailsExpanded ? 140 : 170 }
         if isLandscape { return 72 }
-        let expanded: CGFloat = horizontalSizeClass == .regular ? 176 : 88
-        let collapsed: CGFloat = horizontalSizeClass == .regular ? 216 : 108
-        if !areDetailsExpanded && viewModel.state == .running {
-            return collapsed
-        }
-        return expanded
+        return !areDetailsExpanded && viewModel.state == .running ? 108 : 88
     }
 
     private var restTimerFontSize: CGFloat {
-        if isLandscape { return isIPadLandscape ? 140 : 72 }
-        return horizontalSizeClass == .regular ? 200 : 100
+        isLandscape ? 72 : 100
     }
 
     private var progressRingSize: CGFloat {
-        if isIPadLandscape { return areDetailsExpanded ? 180 : 215 }
         if isLandscape { return 100 }
-        let expanded: CGFloat = horizontalSizeClass == .regular ? 205 : 120
-        let collapsed: CGFloat = horizontalSizeClass == .regular ? 245 : 145
-        if !areDetailsExpanded && viewModel.state == .running {
-            return collapsed
-        }
-        return expanded
+        return !areDetailsExpanded && viewModel.state == .running ? 145 : 120
     }
 
     private var elapsedTimeFontSize: CGFloat {
