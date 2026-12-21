@@ -27,6 +27,7 @@ final class WorkoutForegroundRecoveryUITests: XCTestCase {
         let seconds = elapsedTime.label.split(separator: ":").last.flatMap { Int($0) }
         XCTAssertGreaterThanOrEqual(try XCTUnwrap(seconds), 4)
 
+        app.buttons["Pause workout"].tap()
         app.buttons["endWorkoutEarly"].tap()
         app.buttons["Finish and return to home"].tap()
     }
