@@ -61,11 +61,14 @@ final class WorkoutRepeatUITests: XCTestCase {
         XCTAssertTrue(clock.exists)
         XCTAssertGreaterThan(round.frame.midX, clock.frame.midX)
         XCTAssertLessThan(round.frame.width, 220)
+        XCTAssertGreaterThan(clock.frame.width, app.frame.width * 0.52)
         attachScreenshot("Landscape round control")
 
         XCUIDevice.shared.orientation = .portrait
         expectation(for: NSPredicate { _, _ in round.frame.midY > clock.frame.midY }, evaluatedWith: nil)
         waitForExpectations(timeout: 5)
+        XCTAssertGreaterThan(clock.frame.width, app.frame.width * 0.78)
+        XCTAssertTrue(round.isHittable)
         attachScreenshot("Portrait round control")
         round.tap()
 
@@ -74,6 +77,10 @@ final class WorkoutRepeatUITests: XCTestCase {
             NSPredicate(format: "label BEGINSWITH %@", "Set 1, round 1. Split")
         ).firstMatch
         XCTAssertTrue(split.waitForExistence(timeout: 5))
+        XCTAssertTrue(clock.isHittable)
+        XCTAssertTrue(app.buttons["Tap to complete round 2"].isHittable)
+        XCTAssertTrue(app.buttons["Complete Set 1 of 2"].isHittable)
+        attachScreenshot("Portrait larger clock with splits")
         app.buttons["Complete Set 1 of 2"].tap()
         let skipRest = app.buttons["Skip Rest and Start Next Set"]
         XCTAssertTrue(skipRest.waitForExistence(timeout: 5))
