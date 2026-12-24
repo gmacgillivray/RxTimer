@@ -48,3 +48,9 @@ The engine calls the state delegate synchronously. Entering finished can publish
 ### Reversing a manual transition
 
 A finish request can synchronously deliver a tick before accepting the action. Distinguish a prepared checkpoint from one containing an accepted transition. Save the pre-tap rounds and precise original deadline together. Restoring from the post-transition round tracker loses the previous set on zero-rest transitions. Reconcile overdue work and rest from their original boundaries with cues suppressed.
+
+### Recording work and rest across model versions
+
+Keep the original Core Data model available for lightweight migration. Resolve new managed objects against the active model explicitly. Loading a legacy SQLite model alongside the current version can make class-based entity lookup ambiguous. Test by creating an old store, reopening it through PersistenceController and writing a new result.
+
+An absent actualRestSeconds means history lacks reliable set timing. A measured zero means the athlete took no rest. Keep those values distinct and never infer work from the final logged split or rest from the configured duration. Ending during recovered rest updates the previous set's rest and ends the session early. Undo must restore the paused rest anchor without adding another working set.

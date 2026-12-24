@@ -74,6 +74,7 @@ public final class TimerEngine {
         let paused: Bool
         let endsWorkout: Bool
         let early: Bool
+        var pausedRest: TimeInterval? = nil
 
         var date: Date { Date(timeIntervalSinceReferenceDate: timestamp) }
         var deadline: Date { date.addingTimeInterval(5) }
@@ -90,14 +91,15 @@ public final class TimerEngine {
         let timestamp = now()
         let set = currentSet
         advance(to: timestamp)
-        guard pendingTransition == nil, currentSet == set, !isRestPaused,
+        guard pendingTransition == nil, currentSet == set,
               state == .running || (state == .paused && endEntireWorkout) else { return false }
         let elapsed = accumulated + (state == .running ? startWallTime.map { timestamp.timeIntervalSince($0) } ?? 0 : 0)
         let transition = ManualTransition(
             timestamp: timestamp.timeIntervalSinceReferenceDate, elapsed: elapsed,
             set: set, durations: completedSetDurations, paused: state == .paused,
             endsWorkout: endEntireWorkout || !shouldStartNextSet(),
-            early: endEntireWorkout || configuration.timerType != .forTime
+            early: endEntireWorkout || configuration.timerType != .forTime,
+            pausedRest: restElapsedForRecovery
         )
         applyTransition(transition)
         return true
@@ -143,9 +145,9 @@ public final class TimerEngine {
         completedSetDurations = previous.durations
         currentSet = previous.set
         accumulated = previous.elapsed
-        restAccumulated = 0
         restStartTime = nil
-        isRestPaused = false
+        isRestPaused = previous.pausedRest != nil
+        restAccumulated = previous.pausedRest ?? 0
         startWallTime = previous.paused ? nil : previous.date
         currentInterval = intervalNumber(at: getElapsedForUndo(previous, at: timestamp))
         emomEmittedSeconds.removeAll()
@@ -167,9 +169,14 @@ public final class TimerEngine {
         guard let pending = pendingTransition, timestamp >= pending.deadline else { return }
         pendingTransition = nil
         if pending.endsWorkout {
-            recordCompletedSet(workingTime: pending.elapsed, restTime: 0, endedEarly: pending.early)
+            if let rest = pending.pausedRest {
+                recordRestTime(rest)
+                isRestPaused = false
+            } else {
+                recordCompletedSet(workingTime: pending.elapsed, restTime: 0, endedEarly: pending.early ? true : nil)
+            }
             accumulated = 0
-            endWorkout(completedSetDurations.contains { $0.endedEarly == true } ? .endedEarly : .completed)
+            endWorkout(pending.early || completedSetDurations.contains { $0.endedEarly == true } ? .endedEarly : .completed)
         }
     }
 
@@ -478,7 +485,7 @@ public final class TimerEngine {
             workingTime: workingTime,
             restTime: restTime
         )
-        duration.endedEarly = endedEarly ?? (pendingTransition?.set == currentSet ? pendingTransition?.early : nil)
+        duration.endedEarly = endedEarly ?? (pendingTransition?.set == currentSet && pendingTransition?.early == true ? true : nil)
         completedSetDurations.append(duration)
     }
 

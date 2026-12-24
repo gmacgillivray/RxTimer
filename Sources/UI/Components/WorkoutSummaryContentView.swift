@@ -104,6 +104,23 @@ struct WorkoutSummaryContentView: View {
                         .shadow(color: statusColor.opacity(0.2), radius: 15, x: 0, y: 5)
                 )
 
+                if !data.setDurationDetails.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Total work · " + formatSplitTime(data.setDurationDetails.reduce(0) { $0 + $1.workingTime }))
+                            .font(.headline)
+                        ForEach(data.setDurationDetails, id: \.setNumber) { item in
+                            HStack {
+                                Text("Set \(item.setNumber)" + (item.endedEarly == true ? " · Early" : ""))
+                                Spacer()
+                                Text("Work " + formatSplitTime(item.workingTime))
+                                if item.restTime > 0 {
+                                    Text("Rest " + formatSplitTime(item.restTime))
+                                }
+                            }.font(.subheadline).monospacedDigit()
+                        }
+                    }.padding()
+                }
+
                 // Round Splits Section
                 if hasRoundSplits {
                     roundSplitsSection
@@ -140,30 +157,6 @@ struct WorkoutSummaryContentView: View {
                                     Spacer()
                                 }
 
-                                // Show set duration if available
-                                if let setDuration = getSetDuration(forSetNumber: setIndex + 1) {
-                                    HStack(spacing: 12) {
-                                        Text("Work: \(formatSplitTime(setDuration.workingTime))")
-                                            .font(.system(size: 13, weight: .medium, design: .rounded))
-                                            .foregroundColor(.secondary)
-
-                                        if setDuration.restTime > 0 {
-                                            Text("•")
-                                                .foregroundColor(.secondary.opacity(0.5))
-                                            Text("Rest: \(formatSplitTime(setDuration.restTime))")
-                                                .font(.system(size: 13, weight: .medium, design: .rounded))
-                                                .foregroundColor(.secondary)
-                                        }
-
-                                        Text("•")
-                                            .foregroundColor(.secondary.opacity(0.5))
-                                        Text("Total: \(formatSplitTime(setDuration.totalTime))")
-                                            .font(.system(size: 13, weight: .semibold, design: .rounded))
-                                            .foregroundColor(statusColor.opacity(0.8))
-
-                                        Spacer()
-                                    }
-                                }
                             }
                             .padding(.horizontal)
                         }
@@ -278,7 +271,4 @@ struct WorkoutSummaryContentView: View {
         }
     }
 
-    private func getSetDuration(forSetNumber setNumber: Int) -> SetDuration? {
-        data.setDurationDetails.first { $0.setNumber == setNumber }
-    }
 }

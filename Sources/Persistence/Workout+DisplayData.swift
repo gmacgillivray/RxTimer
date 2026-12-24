@@ -30,8 +30,14 @@ extension Workout: WorkoutSummaryDisplayData {
     }
 
     var setDurationDetails: [SetDuration] {
-        // For persisted workouts (before this feature), return empty array
-        // Future enhancement: persist SetDuration data to Core Data
-        return []
+        guard let records = sets?.array as? [WorkoutSet] else { return [] }
+        return records.compactMap { record in
+            // Legacy records used the last split for work and never recorded actual rest.
+            guard let rest = record.actualRestSeconds else { return nil }
+            var duration = SetDuration(setNumber: Int(record.setNumber),
+                                       workingTime: record.durationSeconds, restTime: rest.doubleValue)
+            if !record.wasCompleted { duration.endedEarly = true }
+            return duration
+        }
     }
 }

@@ -1,3 +1,4 @@
+import CoreData
 import XCTest
 @testable import WorkoutTimer
 
@@ -475,6 +476,105 @@ extension StateRestorationTests {
         XCTAssertEqual(result.duration, 20, accuracy: 0.001)
         XCTAssertEqual(result.roundSplits.map(\.count), [1, 0])
         final.requestManualFinish()
+        XCTAssertEqual(store.fetchAllWorkouts().map(\.id), [result.id])
+    }
+}
+
+extension StateRestorationTests {
+    func testMigrateLegacyHistoryAndPreserveSetClocks() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("history.sqlite")
+        let bundle = try XCTUnwrap(Bundle.main.url(forResource: "WorkoutTimer", withExtension: "momd"))
+        let oldModel = try XCTUnwrap(NSManagedObjectModel(contentsOf: bundle.appendingPathComponent("WorkoutTimer.mom")))
+        let previous = UUID()
+        do {
+            let coordinator = NSPersistentStoreCoordinator(managedObjectModel: oldModel)
+            let store = try coordinator.addPersistentStore(ofType: NSSQLiteStoreType, configurationName: nil, at: url)
+            let context = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
+            context.persistentStoreCoordinator = coordinator
+            let entity = try XCTUnwrap(oldModel.entitiesByName["Workout"])
+            let row = NSManagedObject(entity: entity, insertInto: context)
+            row.setValue(previous, forKey: "id")
+            row.setValue(true, forKey: "wasCompleted")
+            row.setValue(Date(), forKey: "timestamp")
+            row.setValue("FT", forKey: "timerType")
+            row.setValue(75.0, forKey: "totalDurationSeconds")
+            try context.save()
+            try coordinator.remove(store)
+        }
+        let history = PersistenceController(storeURL: url, pendingDirectory: folder.appendingPathComponent("pending"))
+        defer {
+            let coordinator = history.container.persistentStoreCoordinator
+            for store in coordinator.persistentStores { try? coordinator.remove(store) }
+        }
+        let old = try XCTUnwrap(history.fetchAllWorkouts().first)
+        XCTAssertEqual(old.id, previous)
+        XCTAssertEqual(old.totalDurationSeconds, 75)
+        XCTAssertTrue(old.setDurationDetails.isEmpty)
+        let config = TimerConfiguration(timerType: .amrap, durationSeconds: 30, numSets: 3, restDurationSeconds: 10)
+        var clock = Date()
+        let engine = TimerEngine(configuration: config, restoredState: nil, now: { clock })
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let manager = WorkoutStateManager(userDefaults: defaults, persistence: history)
+        let vm = TimerViewModel(configuration: config, stateManager: manager, persistence: history, engine: engine)
+        vm.startTapped()
+        vm.skipCountdown()
+        clock.addTimeInterval(12)
+        vm.completeRound()
+        clock.addTimeInterval(3)
+        vm.requestManualFinish()
+        clock.addTimeInterval(4)
+        vm.skipRest()
+        clock.addTimeInterval(30)
+        engine.tick()
+        clock.addTimeInterval(10)
+        engine.tick()
+        clock.addTimeInterval(30)
+        engine.tick()
+        let result = try XCTUnwrap(vm.result)
+        let saved = try XCTUnwrap(history.fetchAllWorkouts().first { $0.id == result.id })
+        XCTAssertFalse(result.wasCompleted)
+        XCTAssertEqual(saved.wasCompleted, result.wasCompleted)
+        XCTAssertEqual(saved.totalDurationSeconds, 89)
+        XCTAssertEqual(saved.setDurationDetails, result.setDurations)
+        XCTAssertEqual(saved.setDurationDetails.map(\.restTime), [4, 10, 0])
+        XCTAssertEqual(saved.roundSplitSets.map(\.count), [1, 0, 0])
+    }
+}
+
+extension StateRestorationTests {
+    func testFinishDuringRecoveredRestCanBeUndoneWithoutDuplicatingWork() throws {
+        let config = TimerConfiguration(timerType: .forTime, numSets: 2, restDurationSeconds: 30)
+        var clock = Date()
+        var snapshot = WorkoutState(configuration: config, state: .resting, lastUpdateTimestamp: clock)
+        snapshot.progress = WorkoutProgress(
+            completedRoundSplits: [[], []], currentSetRounds: [],
+            setDurations: [SetDuration(setNumber: 1, workingTime: 60, restTime: 0)],
+            restElapsed: 10
+        )
+        stateManager.saveState(snapshot)
+        let saved = try XCTUnwrap(stateManager.loadState())
+        let store = PersistenceController(inMemory: true)
+        let engine = TimerEngine(configuration: config, restoredState: saved, now: { clock })
+        let vm = TimerViewModel(configuration: config, restoredState: saved,
+                                stateManager: stateManager, persistence: store, engine: engine)
+        vm.requestManualFinish(endEntireWorkout: true)
+        clock.addTimeInterval(2)
+        vm.undoManualFinish()
+        XCTAssertEqual(vm.state, .paused)
+        XCTAssertEqual(engine.restElapsedForRecovery, 10)
+        XCTAssertTrue(store.fetchAllWorkouts().isEmpty)
+        vm.requestManualFinish(endEntireWorkout: true)
+        clock.addTimeInterval(5)
+        engine.tick()
+        let result = try XCTUnwrap(vm.result)
+        XCTAssertFalse(result.wasCompleted)
+        XCTAssertEqual(result.duration, 70)
+        XCTAssertEqual(result.setDurations.map(\.restTime), [10])
         XCTAssertEqual(store.fetchAllWorkouts().map(\.id), [result.id])
     }
 }

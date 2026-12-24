@@ -186,3 +186,63 @@ extension WorkoutRepeatUITests {
         finishAndReturnHome(in: app)
     }
 }
+
+extension WorkoutRepeatUITests {
+    func testActiveLayoutMatrix() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-LastUsedConfig.FT", "default", "-LastUsedConfig.EMOM", "default",
+                                "-LastUsedConfig.AMRAP", "default"]
+        XCUIDevice.shared.orientation = .portrait
+        defer { XCUIDevice.shared.orientation = .portrait }
+        app.launch()
+        for (mode, capped) in [("AMRAP", false), ("FOR TIME", false), ("FOR TIME", true), ("EMOM", false)] {
+            let entry = app.staticTexts[mode].firstMatch
+            XCTAssertTrue(entry.waitForExistence(timeout: 8))
+            entry.tap()
+            if capped {
+                let cap = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Time Cap")).firstMatch
+                XCTAssertTrue(cap.waitForExistence(timeout: 4))
+                cap.tap()
+                let toggle = app.switches["No Time Cap"].firstMatch
+                XCTAssertTrue(toggle.waitForExistence(timeout: 4))
+                toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+                cap.tap()
+            }
+            app.buttons["Start Workout"].tap()
+            skipCountdown(in: app)
+            let label = mode + (capped ? " capped" : "")
+            for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+                XCUIDevice.shared.orientation = orientation
+                let landscape = orientation == .landscapeLeft
+                expectation(for: NSPredicate { _, _ in (app.frame.width > app.frame.height) == landscape }, evaluatedWith: nil)
+                waitForExpectations(timeout: 6)
+                for _ in 0..<2 {
+                    let performance = app.buttons["Switch to Clock"].exists
+                    let toggle = app.buttons[performance ? "Switch to Clock" : "Switch to Performance"]
+                    let finish = app.buttons["Finish Workout"]
+                    XCTAssertTrue(toggle.isHittable)
+                    XCTAssertTrue(finish.isHittable)
+                    if mode != "EMOM" {
+                        let log = app.buttons["Tap to complete round 1"]
+                        XCTAssertTrue(log.isHittable)
+                        XCTAssertEqual(log.frame.width, finish.frame.width, accuracy: 2)
+                    }
+                    if mode == "FOR TIME" {
+                        let noCap = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "NO CAP")).firstMatch
+                        XCTAssertEqual(noCap.exists, !capped)
+                    }
+                    attachScreenshot(label + (landscape ? " landscape " : " portrait ") + (performance ? "Performance" : "Clock"))
+                    toggle.tap()
+                    XCTAssertTrue(app.buttons[performance ? "Switch to Performance" : "Switch to Clock"].waitForExistence(timeout: 3))
+                }
+            }
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.40)).tap()
+            XCTAssertTrue(app.buttons["Resume workout"].waitForExistence(timeout: 4))
+            attachScreenshot(label + " paused")
+            app.buttons["Resume workout"].tap()
+            endWorkout(in: app)
+            finishAndReturnHome(in: app)
+            XCUIDevice.shared.orientation = .portrait
+        }
+    }
+}
