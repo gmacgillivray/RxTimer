@@ -283,7 +283,10 @@ final class TimerViewModelTests: XCTestCase {
             original.startTapped()
             original.skipCountdown()
             original.completeRound()
-            XCTAssertEqual(original.roundCount, 1)
+            XCTAssertEqual(original.roundCount, 0, "EMOM advances automatically")
+            original.completeSetTapped()
+            original.skipRest()
+            XCTAssertEqual(original.currentSet, 2)
         }
 
         let reloadedDefaults = try XCTUnwrap(UserDefaults(suiteName: suite))

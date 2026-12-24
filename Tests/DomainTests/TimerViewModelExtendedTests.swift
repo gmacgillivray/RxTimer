@@ -265,3 +265,35 @@ final class TimerViewModelExtendedTests: XCTestCase {
         XCTAssertEqual(vm.timerTypeDisplayName, "AMRAP")
     }
 }
+
+extension TimerViewModelExtendedTests {
+    func testAutomaticEMOMAndRestUseTheirOwnClocks() throws {
+        var time = Date()
+        let config = TimerConfiguration(timerType: .emom, numIntervals: 3, intervalDurationSeconds: 30,
+                                        numSets: 2, restDurationSeconds: 10)
+        let engine = TimerEngine(configuration: config, restoredState: nil, now: { time })
+        let suite = UUID().uuidString
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let manager = WorkoutStateManager(userDefaults: try XCTUnwrap(UserDefaults(suiteName: suite)))
+        let vm = TimerViewModel(configuration: config, stateManager: manager, engine: engine)
+        vm.startTapped()
+        vm.skipCountdown()
+        time.addTimeInterval(45)
+        engine.tick()
+        XCTAssertEqual(vm.currentInterval, 2)
+        XCTAssertEqual(vm.nextIntervalBoundary, 60)
+        XCTAssertEqual(try XCTUnwrap(vm.progress), 0.5, accuracy: 0.001)
+        vm.completeRound()
+        XCTAssertEqual(vm.roundCount, 0)
+        time.addTimeInterval(45)
+        engine.tick()
+        XCTAssertEqual(vm.state, .resting)
+        time.addTimeInterval(3)
+        XCTAssertEqual(vm.restProgress, 0.7, accuracy: 0.001)
+        vm.skipRest()
+        XCTAssertEqual(vm.currentSet, 2)
+        XCTAssertEqual(vm.currentInterval, 1)
+        XCTAssertEqual(vm.getSetDurations().first?.restTime, 3)
+        vm.resetTapped()
+    }
+}

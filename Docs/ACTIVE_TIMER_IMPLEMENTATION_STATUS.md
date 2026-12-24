@@ -10,7 +10,7 @@ Read the [implementation plan](ACTIVE_TIMER_IMPLEMENTATION_PLAN.md) before start
 | 4 | Clock and Performance | Passed |
 | 5 | Running and paused actions | Passed |
 | 6 | Round pacing and cap indicators | Passed |
-| 7 | Rest and EMOM | Pending |
+| 7 | Rest and EMOM | Passed |
 | 8 | Integration and polish | Pending |
 
 ## 1. Baseline
@@ -62,3 +62,11 @@ Read the [implementation plan](ACTIVE_TIMER_IMPLEMENTATION_PLAN.md) before start
 - Six logged rounds at 07:12 in a 15-minute For Time set correspond to 48% time progress. The same six rounds produce no progress indicator with an uncapped configuration. Never use the round count as a denominator.
 - During a pending final finish the frozen reading is set elapsed, including for countdown modes. This keeps the manual tap time distinct from the five-second recovery deadline.
 - Verification: 17 focused and 175 shared tests passed. All four smoke tests passed. Inspected the second-round toast and verified Undo restored round one.
+
+## 7. Rest and automatic intervals
+
+- Pacing merged as #32 at cd03da8. EMOM has three different time references. Interval progress uses the configured interval length, the next boundary uses set elapsed, and between-set recovery uses the configured rest time. The focused fixture uses 30-second intervals to expose hard-coded minute arithmetic.
+- Suppress manual logging in the view model as well as the UI. Existing stored rounds remain readable. Show the preceding set's actual working time and distinguish manual early termination during rest.
+- The automatic transition fixture checks 45 seconds into a 90-second set, followed by natural completion and a skipped 10-second rest after three actual seconds.
+- The first shared run caught a Quick Start fixture that depended on manual EMOM rounds. The corrected fixture verifies rejected logging, advances to set two, then checks that the next launch starts at set one.
+- Verification: 20 focused view-model tests, corrected Quick Start fixture, 176 shared and five UI tests passed. Inspected automatic EMOM and rest screenshots.
