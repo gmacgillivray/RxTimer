@@ -66,12 +66,7 @@ struct TimerView: View {
 
             // Show rest screen, countdown, or main timer
             if viewModel.state == .resting {
-                VStack {
-                    restPeriodView
-                    finishRecovery
-                    action("Skip Rest", perform: viewModel.skipRest)
-                        .accessibilityLabel("Skip Rest and Start Next Set")
-                }.padding()
+                restPeriodView
             } else if viewModel.state == .countdown || viewModel.state == .countdownPaused {
                 countdownView
             } else {
@@ -269,60 +264,40 @@ struct TimerView: View {
 
     // MARK: - Rest Period View
     private var restPeriodView: some View {
-        VStack(spacing: horizontalSizeClass == .regular ? 12 : 24) {
-            Spacer().frame(height: 44)
-
-            // Rest heading
-            VStack(spacing: 12) {
-                Image(systemName: "pause.circle.fill")
-                    .font(.system(size: 60))
+        VStack(spacing: 12) {
+            HStack {
+                Label(viewModel.timerTypeDisplayName.uppercased(), systemImage: "timer")
                     .foregroundColor(accentColorForTimerType)
-
-                Text("REST")
-                    .font(.system(size: 32, weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
-                    .textCase(.uppercase)
-
-                Text("Between Sets")
-                    .font(.system(size: 18, weight: .medium))
-                    .foregroundColor(.secondary)
+                Spacer()
+                Text("SET \(viewModel.currentSet) / \(viewModel.numSets)")
             }
-
-            // Rest countdown
-            if horizontalSizeClass == .regular {
-                GeometryReader { geometry in
-                    restClock(fontSize: clockFontSize(in: geometry.size))
-                        .frame(width: geometry.size.width, height: geometry.size.height)
-                }
-            } else {
-                restClock(fontSize: restTimerFontSize)
+            .font(.headline)
+            Text("REST REMAINING").font(.headline).foregroundColor(.secondary)
+            GeometryReader { geo in
+                Text(viewModel.restTimeText)
+                    .font(.system(size: min(geo.size.width * 0.29, geo.size.height * 0.8), weight: .bold, design: .rounded))
+                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.3)
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .accessibilityLabel("Rest Time Remaining: \(viewModel.restTimeText)")
             }
-
-            // Set indicator
-            if viewModel.numSets > 1 {
-                VStack(spacing: 8) {
-                    Text("Completed Set \(viewModel.currentSet)")
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundColor(.secondary)
-                    Text("Next: Set \(viewModel.currentSet + 1) of \(viewModel.numSets)")
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundColor(.white)
-                }
+            ProgressView(value: viewModel.restProgress)
+                .tint(accentColorForTimerType)
+                .accessibilityLabel("Rest remaining")
+            Text("Up next · Set \(viewModel.currentSet + 1) of \(viewModel.numSets)")
+                .font(.title2.bold()).foregroundColor(accentColorForTimerType)
+            if let previous = viewModel.getSetDurations().last {
+                let outcome = previous.endedEarly == true ? "ended early" : "complete"
+                Text("Set \(previous.setNumber) \(outcome) · \(TimeFormatter.format(previous.workingTime))")
+                    .foregroundColor(.secondary).monospacedDigit()
             }
-
-            if horizontalSizeClass != .regular { Spacer() }
+            HStack(spacing: 12) {
+                finishRecovery
+                action("Skip Rest", color: accentColorForTimerType, ink: .black, perform: viewModel.skipRest)
+                    .accessibilityLabel("Skip Rest and Start Next Set")
+            }
         }
-        .padding()
-    }
-
-    private func restClock(fontSize: CGFloat) -> some View {
-        Text(viewModel.restTimeText)
-            .font(.system(size: fontSize, weight: .bold, design: .rounded))
-            .monospacedDigit()
-            .lineLimit(1)
-            .minimumScaleFactor(0.3)
-            .foregroundColor(accentColorForTimerType)
-            .accessibilityLabel("Rest Time Remaining: \(viewModel.restTimeText)")
+        .padding(.horizontal, horizontalSizeClass == .regular ? 32 : 12)
+        .padding(.vertical, 10)
     }
 
     // MARK: - Main Timer View
@@ -470,7 +445,10 @@ struct TimerView: View {
                 .padding(10)
                 .frame(maxHeight: 130)
                 .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 18))
-                if !emom, let difference = viewModel.latestCompletedRoundDelta {
+                if emom, let boundary = viewModel.nextIntervalBoundary {
+                    Text("Next interval at " + TimeFormatter.format(boundary))
+                        .font(.subheadline).foregroundColor(.secondary)
+                } else if !emom, let difference = viewModel.latestCompletedRoundDelta {
                     let delta = difference.rounded(.towardZero)
                     Text(TimeFormatter.roundComparison(delta, round: viewModel.roundCount))
                         .font(.headline).lineLimit(1).minimumScaleFactor(0.6)
@@ -489,11 +467,6 @@ struct TimerView: View {
         .lineLimit(1).minimumScaleFactor(0.4).frame(maxWidth: .infinity)
     }
 
-    private func clockFontSize(in size: CGSize) -> CGFloat {
-        max(1, min(size.width * 0.40, size.height * 0.85))
-    }
-
-    // MARK: - Secondary Info View
     private var isLandscape: Bool {
         verticalSizeClass == .compact || isIPadLandscape
     }
@@ -517,10 +490,6 @@ struct TimerView: View {
     private var displayReference: String {
         if viewModel.manualTransition?.endsWorkout == true { return "SET ELAPSED" }
         return (viewModel.state == .paused ? "PAUSED · " : "") + clockReference.uppercased()
-    }
-
-    private var restTimerFontSize: CGFloat {
-        isLandscape ? 72 : 100
     }
 
     private var finishRecovery: some View {

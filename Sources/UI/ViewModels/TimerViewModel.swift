@@ -35,10 +35,25 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
         return sets
     }
 
-    /// Progress from 0.0 to 1.0 for timed workouts (AMRAP, EMOM, For Time with cap)
+    var restProgress: Double {
+        guard let rest = configuration.restDurationSeconds, rest > 0 else { return 0 }
+        return min(1, max(0, 1 - engine.getRestElapsed() / Double(rest)))
+    }
+
+    var nextIntervalBoundary: TimeInterval? {
+        guard timerType == .emom, currentInterval < numIntervals,
+              let length = configuration.intervalDurationSeconds else { return nil }
+        return Double(currentInterval * length)
+    }
+
+    /// Progress refers to the primary clock, which resets each EMOM interval.
     var progress: Double? {
         guard let total = timerConfiguration.totalDurationSeconds, total > 0 else { return nil }
         let elapsed = engine.getCurrentElapsed()
+        if let remaining = engine.intervalRemaining(at: elapsed),
+           let length = configuration.intervalDurationSeconds {
+            return 1 - remaining / Double(length)
+        }
         return min(1.0, max(0.0, elapsed / Double(total)))
     }
 
@@ -277,7 +292,7 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
     }
 
     func completeRound() {
-        guard state == .running else { return }
+        guard timerType != .emom, state == .running else { return }
 
         engine.acceptSetTransition()
         let currentTime = engine.getCurrentElapsed()
@@ -305,7 +320,7 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
     }
 
     func undoLastRound() {
-        guard roundTracker.undoLastRound() else { return }
+        guard timerType != .emom, roundTracker.undoLastRound() else { return }
         roundCount = roundTracker.roundCount
         lastRoundSplitTime = roundTracker.lastRoundSplitTime
         hapticCoordinator.handleEvent(.counterIncrement)
@@ -434,7 +449,7 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
             }
         } else if state == .resting {
             if engine.isReconcilingForeground || throttler.shouldUpdate(.rest, now: now) {
-                restTimeText = formatTime(remaining ?? 0)
+                restTimeText = formatTime(ceil(remaining ?? 0))
                 currentRoundTimeText = "00:00"
             }
 
@@ -460,7 +475,7 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
                 }
             } else {
                 if engine.isReconcilingForeground || throttler.shouldUpdate(.time, now: now) {
-                    timeText = formatTime(engine.intervalRemaining(at: elapsed) ?? elapsed)
+                    timeText = formatTime(engine.intervalRemaining(at: elapsed).map(ceil) ?? elapsed)
                 }
 
                 // EMOM: update total elapsed display
@@ -520,6 +535,13 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
             currentInterval = 1
         }
 
+        if newState == .resting {
+            restTimeText = formatTime(Double(configuration.restDurationSeconds ?? 0))
+        }
+        if movedToNextSet && newState == .running && !restoringRounds {
+            currentRoundTimeText = "00:00"
+            throttler.resetAll()
+        }
         self.state = newState
         workoutState.state = newState
 

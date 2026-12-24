@@ -157,3 +157,32 @@ final class WorkoutRepeatUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Repeat this workout"].waitForExistence(timeout: 9))
     }
 }
+
+extension WorkoutRepeatUITests {
+    func testAutomaticEMOMSetAndUndo() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-LastUsedConfig.EMOM", "default"]
+        app.launch()
+        let mode = app.staticTexts["EMOM"].firstMatch
+        XCTAssertTrue(mode.waitForExistence(timeout: 5))
+        mode.tap()
+        app.buttons["Increase Sets"].tap()
+        app.buttons["Start Workout"].tap()
+        skipCountdown(in: app)
+        XCTAssertFalse(app.buttons["Mark Done"].exists)
+        XCTAssertFalse(app.buttons["Tap to complete round 1"].exists)
+        let finish = app.buttons["Finish Set"]
+        XCTAssertGreaterThan(finish.frame.width, app.frame.width * 0.8)
+        attachScreenshot("Automatic EMOM")
+        finish.tap()
+        let undo = app.buttons["Undo finish"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 3))
+        attachScreenshot("EMOM rest and Undo")
+        undo.tap()
+        XCTAssertTrue(finish.waitForExistence(timeout: 3))
+        finish.tap()
+        app.buttons["Skip Rest and Start Next Set"].tap()
+        endWorkout(in: app)
+        finishAndReturnHome(in: app)
+    }
+}
