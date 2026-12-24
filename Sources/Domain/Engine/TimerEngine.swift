@@ -14,6 +14,7 @@ public struct SetDuration: Codable, Equatable {
     public let setNumber: Int
     public let workingTime: TimeInterval
     public let restTime: TimeInterval
+    public var endedEarly: Bool? = nil
 
     public var totalTime: TimeInterval {
         workingTime + restTime
@@ -63,6 +64,102 @@ public final class TimerEngine {
     public private(set) var state: TimerState = .idle
     private(set) var completion: Completion?
     public weak var delegate: TimerEngineDelegate?
+
+    // An explicit finish freezes work at the tap. Only expiry may publish a final result.
+    struct ManualTransition: Codable {
+        let timestamp: TimeInterval
+        let elapsed: TimeInterval
+        let set: Int
+        let durations: [SetDuration]
+        let paused: Bool
+        let endsWorkout: Bool
+        let early: Bool
+
+        var date: Date { Date(timeIntervalSinceReferenceDate: timestamp) }
+        var deadline: Date { date.addingTimeInterval(5) }
+    }
+
+    private(set) var pendingTransition: ManualTransition?
+    var undoSeconds: Int {
+        guard let pendingTransition else { return 0 }
+        return max(0, Int(ceil(pendingTransition.deadline.timeIntervalSince(now()))))
+    }
+
+    @discardableResult
+    func requestFinish(endEntireWorkout: Bool = false) -> Bool {
+        let timestamp = now()
+        let set = currentSet
+        advance(to: timestamp)
+        guard pendingTransition == nil, currentSet == set, !isRestPaused,
+              state == .running || (state == .paused && endEntireWorkout) else { return false }
+        let elapsed = accumulated + (state == .running ? startWallTime.map { timestamp.timeIntervalSince($0) } ?? 0 : 0)
+        let transition = ManualTransition(
+            timestamp: timestamp.timeIntervalSinceReferenceDate, elapsed: elapsed,
+            set: set, durations: completedSetDurations, paused: state == .paused,
+            endsWorkout: endEntireWorkout || !shouldStartNextSet(),
+            early: endEntireWorkout || configuration.timerType != .forTime
+        )
+        applyTransition(transition)
+        return true
+    }
+
+    private func applyTransition(_ transition: ManualTransition) {
+        pendingTransition = transition
+        if transition.endsWorkout {
+            accumulated = transition.elapsed
+            startWallTime = nil
+            changeState(.paused)
+            startDisplayLink()
+        } else {
+            completeSet(workingTime: transition.elapsed, isManual: true, at: transition.date)
+        }
+    }
+
+    // An explicit new action accepts the preceding set, including zero-rest sets.
+    func acceptSetTransition() {
+        if pendingTransition?.endsWorkout == false { pendingTransition = nil }
+    }
+
+    @discardableResult
+    func undoFinish() -> Bool {
+        let timestamp = now()
+        guard let previous = pendingTransition, timestamp < previous.deadline else {
+            advance(to: timestamp)
+            return false
+        }
+        pendingTransition = nil
+        completedSetDurations = previous.durations
+        currentSet = previous.set
+        accumulated = previous.elapsed
+        restAccumulated = 0
+        restStartTime = nil
+        isRestPaused = false
+        startWallTime = previous.paused ? nil : previous.date
+        currentInterval = intervalNumber(at: getElapsedForUndo(previous, at: timestamp))
+        emomEmittedSeconds.removeAll()
+        changeState(previous.paused ? .paused : .running)
+        if previous.paused {
+            stopDisplayLink()
+        } else {
+            startDisplayLink()
+            advance(to: timestamp)
+        }
+        return true
+    }
+
+    private func getElapsedForUndo(_ transition: ManualTransition, at timestamp: Date) -> TimeInterval {
+        transition.elapsed + (transition.paused ? 0 : timestamp.timeIntervalSince(transition.date))
+    }
+
+    private func resolveTransition(at timestamp: Date) {
+        guard let pending = pendingTransition, timestamp >= pending.deadline else { return }
+        pendingTransition = nil
+        if pending.endsWorkout {
+            recordCompletedSet(workingTime: pending.elapsed, restTime: 0, endedEarly: pending.early)
+            accumulated = 0
+            endWorkout(completedSetDurations.contains { $0.endedEarly == true } ? .endedEarly : .completed)
+        }
+    }
 
     // MARK: - Public Accessors
     public var currentSetNumber: Int { currentSet }
@@ -196,6 +293,7 @@ public final class TimerEngine {
     }
 
     public func reset() {
+        pendingTransition = nil
         stopDisplayLink()
         completion = nil
         changeState(.idle)
@@ -248,11 +346,12 @@ public final class TimerEngine {
             startRest(at: timestamp)
         } else {
             recordCompletedSet(workingTime: workingTime, restTime: 0)
-            endWorkout(.completed)
+            endWorkout(completedSetDurations.contains { $0.endedEarly == true } ? .endedEarly : .completed)
         }
     }
 
     private func endWorkout(_ outcome: Completion) {
+        pendingTransition = nil
         completion = outcome
         stopDisplayLink()
         changeState(.finished)
@@ -270,6 +369,7 @@ public final class TimerEngine {
     }
 
     public func skipRest() {
+        acceptSetTransition()
         guard state == .resting else { return }
         stopDisplayLink()
         start()
@@ -354,16 +454,18 @@ public final class TimerEngine {
                 workingTime: lastSet.workingTime,
                 restTime: restTime
             )
+            completedSetDurations[lastIndex].endedEarly = lastSet.endedEarly
         }
     }
 
     /// Records a completed set with working and rest time
-    private func recordCompletedSet(workingTime: TimeInterval, restTime: TimeInterval) {
-        let duration = SetDuration(
+    private func recordCompletedSet(workingTime: TimeInterval, restTime: TimeInterval, endedEarly: Bool? = nil) {
+        var duration = SetDuration(
             setNumber: currentSet,
             workingTime: workingTime,
             restTime: restTime
         )
+        duration.endedEarly = endedEarly ?? (pendingTransition?.set == currentSet ? pendingTransition?.early : nil)
         completedSetDurations.append(duration)
     }
 
@@ -406,7 +508,7 @@ public final class TimerEngine {
         isReconcilingForeground = false
         displayUpdatesSuspended = false
 
-        if state == .countdown || state == .running || state == .resting {
+        if state == .countdown || state == .running || state == .resting || pendingTransition != nil {
             startDisplayLink()
         }
         return true
@@ -418,6 +520,7 @@ public final class TimerEngine {
     }
 
     private func advance(to timestamp: Date) {
+        resolveTransition(at: timestamp)
         if state == .countdown {
             handleCountdownTick(at: timestamp)
         } else if state == .resting {

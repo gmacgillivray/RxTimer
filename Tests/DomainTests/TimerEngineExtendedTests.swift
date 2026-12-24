@@ -367,3 +367,51 @@ extension TimerEngineExtendedTests {
         XCTAssertEqual(engine.setDurations.map(\.restTime), [3, 0])
     }
 }
+
+extension TimerEngineExtendedTests {
+    func testManualFinishDeadlineAndUndo() {
+        var time = Date()
+        let engine = TimerEngine(configuration: .init(timerType: .forTime), restoredState: nil, now: { time })
+        engine.start()
+        engine.skipCountdown()
+        time.addTimeInterval(12)
+        XCTAssertTrue(engine.requestFinish())
+        XCTAssertFalse(engine.requestFinish())
+        time.addTimeInterval(4.999)
+        XCTAssertEqual(engine.getCurrentElapsed(), 12)
+        XCTAssertTrue(engine.undoFinish())
+        XCTAssertEqual(engine.getCurrentElapsed(), 16.999, accuracy: 0.001)
+        XCTAssertTrue(engine.requestFinish())
+        time.addTimeInterval(5)
+        XCTAssertFalse(engine.undoFinish())
+        engine.tick()
+        XCTAssertEqual(engine.completion, .completed)
+        XCTAssertEqual(engine.getTotalDuration(), 16.999, accuracy: 0.001)
+        XCTAssertEqual(engine.setDurations.count, 1)
+    }
+
+    func testManualSetUndoAcrossShortRest() {
+        for rest in [0, 2, 30] {
+            var time = Date()
+            let config = TimerConfiguration(timerType: .amrap, durationSeconds: 60, numSets: 2, restDurationSeconds: rest)
+            let engine = TimerEngine(configuration: config, restoredState: nil, now: { time })
+            engine.start()
+            engine.skipCountdown()
+            time.addTimeInterval(15)
+            XCTAssertTrue(engine.requestFinish())
+            time.addTimeInterval(3)
+            engine.tick()
+            XCTAssertTrue(engine.undoFinish())
+            XCTAssertEqual(engine.currentSetNumber, 1)
+            XCTAssertEqual(engine.getCurrentElapsed(), 18)
+            XCTAssertTrue(engine.setDurations.isEmpty)
+            engine.pause()
+            XCTAssertTrue(engine.requestFinish(endEntireWorkout: true))
+            time.addTimeInterval(2)
+            XCTAssertTrue(engine.undoFinish())
+            XCTAssertEqual(engine.state, .paused)
+            XCTAssertEqual(engine.getCurrentElapsed(), 18)
+            engine.reset()
+        }
+    }
+}
