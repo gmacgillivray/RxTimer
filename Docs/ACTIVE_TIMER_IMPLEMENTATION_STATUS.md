@@ -11,7 +11,7 @@ Read the [implementation plan](ACTIVE_TIMER_IMPLEMENTATION_PLAN.md) before start
 | 5 | Running and paused actions | Passed |
 | 6 | Round pacing and cap indicators | Passed |
 | 7 | Rest and EMOM | Passed |
-| 8 | Integration and polish | Pending |
+| 8 | Integration and polish | Passed |
 
 ## 1. Baseline
 
@@ -70,3 +70,13 @@ Read the [implementation plan](ACTIVE_TIMER_IMPLEMENTATION_PLAN.md) before start
 - The automatic transition fixture checks 45 seconds into a 90-second set, followed by natural completion and a skipped 10-second rest after three actual seconds.
 - The first shared run caught a Quick Start fixture that depended on manual EMOM rounds. The corrected fixture verifies rejected logging, advances to set two, then checks that the next launch starts at set one.
 - Verification: 20 focused view-model tests, corrected Quick Start fixture, 176 shared and five UI tests passed. Inspected automatic EMOM and rest screenshots.
+
+## 8. Integration and polish
+
+- Automatic intervals and rest merged as #33 at d5ac624. Summary and history now share work, actual rest and per-set outcome details. Older rows retain their original totals and omit unavailable details.
+- The legacy SQLite fixture initially omitted the required completion flag. Adding it exposed ambiguous class lookup while both model versions were loaded. Resolve inserts on the active model and keep the legacy model intact.
+- The migration rehearsal verifies 75 seconds of work plus 4 seconds before Skip Rest and 10 seconds of scheduled rest. The first timed set ended early. The saved result retains the single logged split and 89 seconds elapsed.
+- A separate restored-rest rehearsal ends, undoes and ends again. The single result contains one 60-second set and 10 seconds of actual rest. The paused Undo window contributes no elapsed time.
+- Reviewed the 16 running combinations across both orientations. The uncapped For Time screen omits progress in both layouts. EMOM has a single full-width finish action. The other modes have equal-width controls.
+- Hardware audio over music, locked-screen behavior and hands-on VoiceOver checks remain open. Use QA/SoakTestChecklist.md for device testing.
+- Verification: 22 focused recovery tests, 178 shared tests and six UI tests passed sequentially on iPad Air 11-inch M4. Xcode reported a simctl lookup failure during supplementary diagnostic collection after testing. Results and screenshot attachments were available.

@@ -141,7 +141,8 @@ final class PersistenceController {
         let workoutState = pending.state
         let wasCompleted = pending.wasCompleted
         let roundSplits = pending.roundSplits
-        let workout = Workout(context: context)
+        // Resolve entities on the active model even while migration has the previous model loaded.
+        let workout = Workout(entity: Self.model.entitiesByName["Workout"]!, insertInto: context)
         workout.id = workoutState.id
         workout.timestamp = workoutState.startTimestamp
         workout.completedAt = wasCompleted ? pending.finishedAt : nil
@@ -151,7 +152,7 @@ final class PersistenceController {
         workout.notes = nil
 
         // Create configuration
-        let config = WorkoutConfiguration(context: context)
+        let config = WorkoutConfiguration(entity: Self.model.entitiesByName["WorkoutConfiguration"]!, insertInto: context)
         config.id = UUID()
         config.durationSeconds = Int32(workoutState.configuration.durationSeconds ?? 0)
         config.timeCapSeconds = Int32(workoutState.configuration.timeCapSeconds ?? 0)
@@ -164,7 +165,7 @@ final class PersistenceController {
 
         // Create WorkoutSet entities with round splits
         for (setIndex, setRounds) in roundSplits.enumerated() {
-            let workoutSet = WorkoutSet(context: context)
+            let workoutSet = WorkoutSet(entity: Self.model.entitiesByName["WorkoutSet"]!, insertInto: context)
             workoutSet.id = UUID()
             workoutSet.setNumber = Int32(setIndex + 1)
             workoutSet.startedAt = workoutState.startTimestamp // Approximate
@@ -175,6 +176,7 @@ final class PersistenceController {
 
             if let recorded {
                 workoutSet.durationSeconds = recorded.workingTime
+                workoutSet.actualRestSeconds = NSNumber(value: recorded.restTime)
             } else if let lastRound = setRounds.last {
                 workoutSet.durationSeconds = lastRound.cumulativeTime
             } else {
@@ -185,7 +187,7 @@ final class PersistenceController {
 
             // Create RoundSplit entities for this set
             for roundInfo in setRounds {
-                let roundSplit = RoundSplit(context: context)
+                let roundSplit = RoundSplit(entity: Self.model.entitiesByName["RoundSplit"]!, insertInto: context)
                 roundSplit.id = UUID()
                 roundSplit.roundNumber = Int16(roundInfo.roundNumber)
                 roundSplit.splitTime = roundInfo.splitTime
