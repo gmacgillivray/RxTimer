@@ -6,11 +6,10 @@ struct TimerView: View {
 
     @Environment(\.horizontalSizeClass) var horizontalSizeClass
     @Environment(\.verticalSizeClass) var verticalSizeClass
-    @State private var areDetailsExpanded: Bool = false
+    @State private var confirmRestart = false
     @State private var areSplitsExpanded = false
     @State private var performance: Bool
     @State private var isWiderThanTall: Bool = false
-    @State private var pausePulse: Bool = false
     @State private var showUndoToast: Bool = false
     @State private var undoToastRoundNumber: Int = 0
     @State private var undoToastSplitTime: TimeInterval?
@@ -67,7 +66,12 @@ struct TimerView: View {
 
             // Show rest screen, countdown, or main timer
             if viewModel.state == .resting {
-                restPeriodView
+                VStack {
+                    restPeriodView
+                    finishRecovery
+                    action("Skip Rest", perform: viewModel.skipRest)
+                        .accessibilityLabel("Skip Rest and Start Next Set")
+                }.padding()
             } else if viewModel.state == .countdown || viewModel.state == .countdownPaused {
                 countdownView
             } else {
@@ -81,7 +85,7 @@ struct TimerView: View {
         }
         } // GeometryReader
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if viewModel.state == .running || viewModel.state == .paused || viewModel.state == .resting {
+            if viewModel.timerType != .emom && viewModel.manualTransition?.endsWorkout != true && (viewModel.state == .running || viewModel.state == .paused || viewModel.state == .resting) {
                 LiveSplitsPanel(
                     roundSplitSets: areSplitsExpanded ? viewModel.liveRoundSplitSets : [],
                     accentColor: accentColorForTimerType,
@@ -89,49 +93,30 @@ struct TimerView: View {
                 ) {
                     withAnimation {
                         areSplitsExpanded.toggle()
-                        if areSplitsExpanded {
-                            areDetailsExpanded = false
-                        }
                     }
                 }
             }
         }
-        .onChange(of: areDetailsExpanded) { expanded in
-            if expanded {
+        .alert("Restart workout?", isPresented: $confirmRestart) {
+            Button("Cancel", role: .cancel) {}
+            Button("Restart", role: .destructive) {
                 areSplitsExpanded = false
+                viewModel.resetTapped()
+                viewModel.startTapped()
             }
-        }
+        } message: { Text("This discards the current workout and all logged rounds.") }
         .navigationTitle(viewModel.timerTypeDisplayName)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(viewModel.state != .idle)
         .preferredColorScheme(.dark)
         .overlay(alignment: .topLeading) {
-            if viewModel.state != .idle && viewModel.state != .finished && !shouldShowFinishSlider {
-                Button(action: viewModel.finishTapped) {
-                    Label("End early", systemImage: "xmark.circle.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 44)
-                }
-                .buttonStyle(.bordered)
-                .tint(accentColorForTimerType)
-                .padding(.leading, 12)
-                .accessibilityIdentifier("endWorkoutEarly")
+            if viewModel.state == .countdown || viewModel.state == .countdownPaused {
+                Button("End early", action: viewModel.finishTapped).padding()
             }
         }
-        .overlay(alignment: .topTrailing) {
-            if viewModel.state == .running {
-                timerAction("Pause", icon: "pause.fill", accessibilityLabel: "Pause workout", action: viewModel.pauseTapped)
-                    .padding(.trailing, 12)
-            } else if viewModel.state == .resting {
-                timerAction("Skip Rest", icon: "forward.fill", accessibilityLabel: "Skip Rest and Start Next Set", action: viewModel.skipRest)
-                    .padding(.trailing, 12)
-            } else if viewModel.state == .paused {
-                timerAction("Resume", icon: "play.fill", accessibilityLabel: "Resume workout", action: viewModel.resumeTapped)
-                    .padding(.trailing, 12)
-            }
-        }
+        .onChange(of: viewModel.currentSet) { _ in dismissUndoToast() }
         .onChange(of: viewModel.state) { newState in
+            if newState != .running { dismissUndoToast() }
             let isActive = newState != .idle && newState != .finished
             onWorkoutStateChange?(isActive)
 
@@ -166,7 +151,7 @@ struct TimerView: View {
             dismissUndoToast()
         }
         undoToastWorkItem = workItem
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: workItem)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: workItem)
     }
 
     private func dismissUndoToast() {
@@ -360,16 +345,14 @@ struct TimerView: View {
                     }
                 }
             }
-            if showUndoToast { undoToastContent }
-            HStack {
-                if viewModel.state == .running && viewModel.timerType != .emom {
-                    logButton
-                }
-                controlButtons
+            .contentShape(Rectangle())
+            .onTapGesture {
+                if viewModel.state == .running { viewModel.pauseTapped() }
             }
+            workoutActions
         }
         .padding(.horizontal, horizontalSizeClass == .regular ? 32 : 12)
-        .padding(.top, 50)
+        .padding(.top, 6)
         .padding(.bottom, 8)
     }
 
@@ -391,6 +374,11 @@ struct TimerView: View {
             Label(viewModel.timerTypeDisplayName.uppercased(), systemImage: "timer")
                 .foregroundColor(accentColorForTimerType)
             Spacer()
+            if viewModel.state == .running {
+                Button("Tap to pause", action: viewModel.pauseTapped)
+                    .font(.subheadline).foregroundColor(.secondary).frame(minHeight: 44)
+                    .accessibilityLabel("Pause workout")
+            }
             if isLandscape && !performance { counter }
             Spacer()
             if viewModel.numSets > 1 {
@@ -446,7 +434,7 @@ struct TimerView: View {
                         .accessibilityHidden(true)
                 }
                 VStack(spacing: 4) {
-                    Text(viewModel.state == .paused ? "PAUSED · " + clockReference.uppercased() : clockReference.uppercased())
+                    Text(displayReference)
                         .font(.system(size: min(23, max(12, digits * 0.14)), weight: .semibold))
                         .foregroundColor(.secondary)
                     Text(viewModel.timeText)
@@ -512,232 +500,75 @@ struct TimerView: View {
         viewModel.timerType.workoutAccent
     }
 
-    private var mainTimerFontSize: CGFloat {
-        if isLandscape { return 72 }
-        return !areDetailsExpanded && viewModel.state == .running ? 108 : 88
+    private var displayReference: String {
+        if viewModel.manualTransition?.endsWorkout == true { return "FINAL SET TIME" }
+        return (viewModel.state == .paused ? "PAUSED · " : "") + clockReference.uppercased()
     }
 
     private var restTimerFontSize: CGFloat {
         isLandscape ? 72 : 100
     }
 
-    private var progressRingSize: CGFloat {
-        if isLandscape { return 100 }
-        return !areDetailsExpanded && viewModel.state == .running ? 145 : 120
-    }
-
-    private var elapsedTimeFontSize: CGFloat {
-        // iPad: 57 (30% of 192), iPhone: 28 (30% of 96)
-        horizontalSizeClass == .regular ? 57 : 28
-    }
-
-    private var currentRoundFontSize: CGFloat {
-        // iPad: 64 (33% of 192), iPhone: 32 (33% of 96) - reduced for better spacing
-        horizontalSizeClass == .regular ? 64 : 32
-    }
-
-    private var lastRoundFontSize: CGFloat {
-        // iPad: 44 (23% of 192), iPhone: 24 (25% of 96) - reduced for better spacing
-        horizontalSizeClass == .regular ? 44 : 24
-    }
-
-    private var deltaFontSize: CGFloat {
-        // iPad: 16, iPhone: 12
-        horizontalSizeClass == .regular ? 16 : 12
-    }
-
-    // MARK: - Layout Spacing (Device & Timer-Type Adaptive)
-
-    private var contentSpacing: CGFloat {
-        // EMOM has additional vertical content (interval indicator)
-        // requiring tighter spacing on smaller iPads to prevent overflow
-        viewModel.timerType == .emom ? 16 : 20
-    }
-
-    private var bottomSpacerHeight: CGFloat {
-        horizontalSizeClass == .regular ? 32 : 16
-    }
-
-    private var topSpacerMinHeight: CGFloat {
-        // Reduced top spacer for EMOM to accommodate content density
-        viewModel.timerType == .emom ? 40 : 60
-    }
-
-    // MARK: - Button Sizing (Device Adaptive)
-
-    private var primaryButtonFontSize: CGFloat {
-        horizontalSizeClass == .regular ? 22 : 18
-    }
-
-    private var secondaryButtonFontSize: CGFloat {
-        horizontalSizeClass == .regular ? 20 : 16
-    }
-
-    private var primaryIconSize: CGFloat {
-        horizontalSizeClass == .regular ? 24 : 20
-    }
-
-    private var secondaryIconSize: CGFloat {
-        horizontalSizeClass == .regular ? 20 : 16
-    }
-
-    private var buttonContainerMaxWidth: CGFloat? {
-        // On iPad and landscape, constrain button width to prevent excessive stretching
-        // In portrait iPhone, allow full width
-        horizontalSizeClass == .regular ? 700 : nil
-    }
-
-
-    private var stateIndicatorColor: Color {
-        switch viewModel.state {
-        case .idle:
-            return .gray
-        case .countdown, .countdownPaused:
-            return .orange
-        case .running:
-            return .green
-        case .paused:
-            return .yellow
-        case .resting:
-            return accentColorForTimerType
-        case .finished:
-            return accentColorForTimerType
-        }
-    }
-
-    private var stateLabel: String {
-        switch viewModel.state {
-        case .idle:
-            return "Ready"
-        case .countdown:
-            return "Starting"
-        case .countdownPaused:
-            return "Paused"
-        case .running:
-            return "Running"
-        case .paused:
-            return "Paused"
-        case .resting:
-            return "Resting"
-        case .finished:
-            return "Finished"
-        }
-    }
-
-    // MARK: - Control Buttons
-    private var controlButtons: some View {
-        VStack(spacing: 12) {
-            // Complete Set / Skip Rest button (NOT shown when on final set - slider used instead)
-            if !shouldShowFinishSlider {
-                secondaryActionButton
+    private var finishRecovery: some View {
+        TimelineView(.periodic(from: .now, by: 0.2)) { _ in
+            if let transition = viewModel.manualTransition, viewModel.undoSeconds > 0 {
+                HStack {
+                    Text(transition.endsWorkout ? "Workout finished" : "Set finished")
+                        .font(.headline)
+                    Spacer()
+                    Button {
+                        viewModel.undoManualFinish()
+                    } label: {
+                        Label("Undo · \(viewModel.undoSeconds)s", systemImage: "arrow.uturn.backward")
+                            .font(.headline).frame(minHeight: 44)
+                    }
+                    .accessibilityLabel("Undo finish")
+                    .tint(accentColorForTimerType)
+                }
+                .padding(.horizontal, 18).padding(.vertical, 6)
+                .background(.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 16))
             }
+        }
+    }
 
-            // Full-width slide-to-finish (only on final set while running)
-            if shouldShowFinishSlider {
-                SlideToFinishButton(
-                    label: "Slide to Finish",
-                    icon: "flag.checkered",
-                    accentColor: accentColorForTimerType
-                ) {
-                    viewModel.completeSetTapped()
+    @ViewBuilder private var workoutActions: some View {
+        if viewModel.manualTransition?.endsWorkout == true {
+            finishRecovery
+        } else if viewModel.state == .paused {
+            if viewModel.roundCount > 0 && viewModel.timerType != .emom {
+                Button("Undo Last Round", action: viewModel.undoLastRound)
+                    .frame(minHeight: 44).tint(accentColorForTimerType)
+            }
+            HStack {
+                action("Resume", color: accentColorForTimerType, ink: .black, perform: viewModel.resumeTapped)
+                    .accessibilityLabel("Resume workout")
+                action("End Workout", color: .red.opacity(0.22), ink: .red) {
+                    viewModel.requestManualFinish(endEntireWorkout: true)
+                }
+                .accessibilityIdentifier("endWorkoutEarly")
+                action("Restart") { confirmRestart = true }
+            }
+        } else if viewModel.state == .running {
+            if viewModel.manualTransition != nil { finishRecovery }
+            if showUndoToast { undoToastContent }
+            HStack(spacing: 12) {
+                if viewModel.timerType != .emom { logButton }
+                action(viewModel.currentSet < viewModel.numSets ? "Finish Set" : "Finish Workout") {
+                    dismissUndoToast()
+                    viewModel.requestManualFinish()
                 }
             }
         }
-        .frame(maxWidth: buttonContainerMaxWidth)
-        .padding(.horizontal)
     }
 
-    private func timerAction(_ title: String, icon: String, accessibilityLabel: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: icon)
-                .font(.headline)
-                .frame(minWidth: 120, minHeight: 44)
+    private func action(_ text: String, color: Color = .white.opacity(0.12),
+                        ink: Color = .white, perform: @escaping () -> Void) -> some View {
+        Button(action: perform) {
+            Text(text).font(.title3.bold()).lineLimit(1).minimumScaleFactor(0.55)
+                .frame(maxWidth: .infinity, minHeight: 60)
+                .foregroundColor(ink)
+                .background(color, in: RoundedRectangle(cornerRadius: 16))
         }
-        .buttonStyle(.bordered)
-        .tint(accentColorForTimerType)
-        .accessibilityLabel(accessibilityLabel)
-    }
-
-    /// Whether to show the slide-to-finish slider (final set while running)
-    private var shouldShowFinishSlider: Bool {
-        viewModel.state == .running && viewModel.currentSet >= viewModel.numSets
-    }
-
-    /// Secondary action button for Complete Set / Skip Rest
-    private var secondaryActionButton: some View {
-        Button(action: {
-            if viewModel.state == .resting {
-                viewModel.skipRest()
-            } else if viewModel.state == .running {
-                // Not final set - complete set and start rest
-                viewModel.completeSetTapped()
-            }
-        }) {
-            HStack(spacing: 6) {
-                Image(systemName: finishButtonIcon)
-                    .font(.system(size: secondaryIconSize, weight: .semibold))
-                Text(finishButtonLabel)
-                    .font(.system(size: secondaryButtonFontSize, weight: .semibold, design: .rounded))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
-            .frame(maxWidth: .infinity, minHeight: 60)
-            .background(
-                RoundedRectangle(cornerRadius: 14)
-                    .fill(finishButtonBackground)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14)
-                            .stroke(finishButtonStroke, lineWidth: 1)
-                    )
-            )
-            .foregroundColor(.white)
-        }
-        .accessibilityLabel(finishButtonAccessibilityLabel)
-        .disabled(viewModel.state == .idle || viewModel.state == .paused || viewModel.state == .finished)
-        .opacity((viewModel.state == .idle || viewModel.state == .paused || viewModel.state == .finished) ? 0.4 : 1)
-    }
-
-    // MARK: - Computed Properties
-
-    private var finishButtonLabel: String {
-        if viewModel.state == .resting {
-            return "Skip Rest"
-        } else if viewModel.state == .running {
-            if viewModel.currentSet < viewModel.numSets {
-                return "Complete Set"
-            } else {
-                return "Finish Workout"
-            }
-        }
-        return "Finish"
-    }
-
-    private var finishButtonIcon: String {
-        if viewModel.state == .resting {
-            return "forward.fill"
-        } else {
-            return "checkmark.circle.fill"
-        }
-    }
-
-    private var finishButtonBackground: Color {
-        accentColorForTimerType.opacity(0.2)
-    }
-
-    private var finishButtonStroke: Color {
-        accentColorForTimerType.opacity(0.5)
-    }
-
-    private var finishButtonAccessibilityLabel: String {
-        if viewModel.state == .resting {
-            return "Skip Rest Period"
-        } else if viewModel.state == .running {
-            if viewModel.currentSet < viewModel.numSets {
-                return "Complete Set \(viewModel.currentSet) of \(viewModel.numSets)"
-            } else {
-                return "Finish Workout - Final Set"
-            }
-        }
-        return "Finish Workout"
+        .buttonStyle(.plain)
     }
 }
