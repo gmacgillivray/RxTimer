@@ -82,3 +82,18 @@ final class SettingsManagerTests: XCTestCase {
         XCTAssertFalse(settings.hapticsEnabled)
     }
 }
+
+extension SettingsManagerTests {
+    func testLayoutDefaultsAndIndependentPreferences() {
+        let settings = SettingsManager(defaults: testDefaults)
+        XCTAssertTrue(settings.usesPerformance(for: .forTime))
+        XCTAssertTrue(settings.usesPerformance(for: .amrap))
+        XCTAssertFalse(settings.usesPerformance(for: .emom))
+        settings.setPerformance(false, for: .forTime)
+        settings.setPerformance(true, for: .emom)
+        let restored = SettingsManager(defaults: testDefaults)
+        XCTAssertFalse(restored.usesPerformance(for: .forTime))
+        XCTAssertTrue(restored.usesPerformance(for: .amrap))
+        XCTAssertTrue(restored.usesPerformance(for: .emom))
+    }
+}

@@ -43,3 +43,13 @@ final class SettingsManager: ObservableObject {
         self.countdownSoundsEnabled = defaults.bool(forKey: Keys.countdownSoundsEnabled)
     }
 }
+
+extension SettingsManager {
+    func usesPerformance(for type: TimerType) -> Bool {
+        defaults.object(forKey: "com.rxtimer.performance.\(type.rawValue)") as? Bool ?? (type != .emom)
+    }
+
+    func setPerformance(_ enabled: Bool, for type: TimerType) {
+        defaults.set(enabled, forKey: "com.rxtimer.performance.\(type.rawValue)")
+    }
+}
