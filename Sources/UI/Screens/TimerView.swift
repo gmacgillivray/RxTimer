@@ -8,7 +8,7 @@ struct TimerView: View {
     @Environment(\.verticalSizeClass) var verticalSizeClass
     @State private var areDetailsExpanded: Bool = false
     @State private var areSplitsExpanded = false
-    @State private var timeDisplayPressed: Bool = false
+    @State private var performance: Bool
     @State private var isWiderThanTall: Bool = false
     @State private var pausePulse: Bool = false
     @State private var showUndoToast: Bool = false
@@ -29,6 +29,7 @@ struct TimerView: View {
         onWorkoutStateChange: ((Bool) -> Void)? = nil,
         onFinish: ((WorkoutSummaryData) -> Void)? = nil
     ) {
+        _performance = State(initialValue: SettingsManager.shared.usesPerformance(for: configuration.timerType))
         _viewModel = StateObject(wrappedValue: startedTimer ?? TimerViewModel(
             configuration: configuration,
             restoredState: restoredState,
@@ -73,22 +74,6 @@ struct TimerView: View {
                 mainTimerView
             }
 
-            // Undo toast overlay
-            if showUndoToast {
-                VStack {
-                    if isIPadLandscape {
-                        undoToastContent
-                            .padding(.horizontal, 140)
-                        Spacer()
-                    } else {
-                        Spacer()
-                        undoToastContent
-                            .padding(.bottom, shouldShowFinishSlider ? 180 : 140)
-                    }
-                }
-                .transition(.move(edge: isIPadLandscape ? .top : .bottom).combined(with: .opacity))
-                .zIndex(10)
-            }
         }
         .onAppear { isWiderThanTall = geo.size.width > geo.size.height }
         .onChange(of: geo.size) { newSize in
@@ -357,355 +342,163 @@ struct TimerView: View {
 
     // MARK: - Main Timer View
     private var mainTimerView: some View {
-        Group {
-            if isLandscape {
-                landscapeTimerLayout
-            } else {
-                portraitTimerLayout
-            }
-        }
-    }
-
-    // MARK: - Landscape Timer Layout
-    private var landscapeTimerLayout: some View {
-        HStack(spacing: 24) {
-            // Left side: time display
-            VStack(spacing: 8) {
-                if horizontalSizeClass != .regular { Spacer() }
-                timeDisplayContent
-
-                if isIPadLandscape && viewModel.state == .running {
-                    PacingStatsView(
-                        currentRoundTimeText: viewModel.currentRoundTimeText,
-                        lastRoundSplitTime: viewModel.lastRoundSplitTime,
-                        currentRoundVsLastDelta: viewModel.currentRoundVsLastDelta,
-                        accentColor: accentColorForTimerType,
-                        currentRoundFontSize: currentRoundFontSize,
-                        lastRoundFontSize: lastRoundFontSize,
-                        deltaFontSize: deltaFontSize,
-                        areDetailsExpanded: $areDetailsExpanded
-                    )
-                }
-
-                if horizontalSizeClass != .regular { Spacer() }
-            }
-            .frame(maxWidth: .infinity)
-
-            // Right side: controls and info
-            VStack(spacing: 12) {
-                Spacer()
-
-                // Round counter (compact)
-                if viewModel.showCounterButton && viewModel.state == .running {
-                    Button(action: {
-                        viewModel.completeRound()
-                        showRoundUndoToast(roundNumber: viewModel.roundCount)
-                    }) {
-                        HStack(spacing: 8) {
-                            Text("Round \(viewModel.roundCount + 1)")
-                                .font(.system(size: 20, weight: .bold, design: .rounded))
-                                .foregroundColor(.white)
-                            Image(systemName: "plus.circle.fill")
-                                .font(.system(size: 20))
-                                .foregroundColor(accentColorForTimerType)
-                        }
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: 52)
-                        .background(
-                            RoundedRectangle(cornerRadius: 14)
-                                .fill(Color("CardBackground"))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 14)
-                                        .stroke(accentColorForTimerType.opacity(0.4), lineWidth: 1.5)
-                                )
-                        )
+        VStack(spacing: 8) {
+            workoutHeader
+            GeometryReader { geometry in
+                let size = geometry.size
+                if isLandscape && performance {
+                    HStack(spacing: 16) {
+                        clockDisplay
+                        metrics.frame(width: size.width * 0.34)
                     }
-                    .accessibilityLabel("Tap to complete round \(viewModel.roundCount + 1)")
-                }
-
-                // Secondary info
-                secondaryInfoView
-
-                Spacer()
-
-                // Controls
-                controlButtons
-
-                Spacer()
-                    .frame(height: 20)
-            }
-            .frame(maxWidth: isIPadLandscape ? 280 : 220)
-        }
-        .padding(.horizontal)
-        .padding(.top, isIPadLandscape ? 52 : 0)
-    }
-
-    // MARK: - Portrait Timer Layout
-    private var portraitTimerLayout: some View {
-        VStack(spacing: contentSpacing) {
-                if horizontalSizeClass == .regular {
-                    Spacer().frame(height: 44)
                 } else {
-                    Spacer()
-                        .frame(minHeight: topSpacerMinHeight)
-                        .layoutPriority(0.2)
-                }
-
-                timeDisplayContent
-                    .padding(.bottom, viewModel.timerType == .forTime ? 0 : 8)
-                    .animation(.spring(response: 0.4, dampingFraction: 0.8), value: areDetailsExpanded)
-
-                // Pacing Stats (Current vs Last Round)
-                if viewModel.state == .running {
-                    PacingStatsView(
-                        currentRoundTimeText: viewModel.currentRoundTimeText,
-                        lastRoundSplitTime: viewModel.lastRoundSplitTime,
-                        currentRoundVsLastDelta: viewModel.currentRoundVsLastDelta,
-                        accentColor: accentColorForTimerType,
-                        currentRoundFontSize: currentRoundFontSize,
-                        lastRoundFontSize: lastRoundFontSize,
-                        deltaFontSize: deltaFontSize,
-                        areDetailsExpanded: $areDetailsExpanded
-                    )
-                }
-
-                // Round counter button (Always shown to allow round tracking)
-                if viewModel.showCounterButton && viewModel.state == .running {
-                    Button(action: {
-                        viewModel.completeRound()
-                        showRoundUndoToast(roundNumber: viewModel.roundCount)
-                    }) {
-                        VStack(spacing: 8) {
-                            Text("Round \(viewModel.roundCount + 1)")
-                                .font(.system(size: 24, weight: .bold, design: .rounded))
-                                .foregroundColor(.white)
-
-                            Text("Tap to Complete Round")
-                                .font(.system(size: 14, weight: .medium, design: .rounded))
-                                .foregroundColor(.secondary)
+                    VStack(spacing: 8) {
+                        clockDisplay
+                        if !isLandscape {
+                            metrics.frame(height: size.height * (performance ? 0.38 : 0.13))
                         }
-                        .frame(maxWidth: .infinity, minHeight: 70)
-                        .padding(.horizontal, 32)
-                        .background(
-                            RoundedRectangle(cornerRadius: 20)
-                                .fill(Color("CardBackground"))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 20)
-                                        .stroke(
-                                            LinearGradient(
-                                                colors: [accentColorForTimerType.opacity(0.6), accentColorForTimerType.opacity(0.2)],
-                                                startPoint: .top,
-                                                endPoint: .bottom
-                                            ),
-                                            lineWidth: 2
-                                        )
-                                )
-                                .shadow(color: accentColorForTimerType.opacity(0.3), radius: 15, x: 0, y: 5)
-                        )
-                    }
-                    .frame(maxWidth: buttonContainerMaxWidth)
-                    .padding(.horizontal)
-                    .accessibilityLabel("Tap to complete round \(viewModel.roundCount + 1)")
-                }
-
-                // Secondary info (set/interval indicators)
-                VStack(spacing: 8) {
-                    if viewModel.numSets > 1 {
-                        VStack(spacing: 4) {
-                            // Visual progress dots
-                            HStack(spacing: 6) {
-                                ForEach(1...viewModel.numSets, id: \.self) { setNumber in
-                                    Circle()
-                                        .fill(setNumber <= viewModel.currentSet ? Color.white : Color.white.opacity(0.2))
-                                        .frame(width: 8, height: 8)
-                                }
-                            }
-                            .accessibilityHidden(true)
-
-                            InfoPill(
-                                icon: "square.stack.3d.up.fill",
-                                text: "Set \(viewModel.currentSet) of \(viewModel.numSets)"
-                            )
-                        }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityLabel("Set \(viewModel.currentSet) of \(viewModel.numSets)")
-                    }
-
-                    if viewModel.timerType == .emom {
-                        InfoPill(
-                            icon: "clock.fill",
-                            text: "Interval \(viewModel.currentInterval) of \(viewModel.numIntervals)"
-                        )
                     }
                 }
-                .transition(.opacity)
-
-                if horizontalSizeClass != .regular {
-                    Spacer().layoutPriority(0.8)
+            }
+            if showUndoToast { undoToastContent }
+            HStack {
+                if viewModel.state == .running && viewModel.timerType != .emom {
+                    logButton
                 }
-
-                // Control buttons
                 controlButtons
-
-                Spacer()
-                    .frame(height: bottomSpacerHeight)
-            }
-            .padding()
-    }
-
-    // MARK: - Shared Time Display Content
-    private var timeDisplayContent: some View {
-        VStack(spacing: 12) {
-            if horizontalSizeClass == .regular {
-                GeometryReader { geometry in
-                    clockFace(
-                        fontSize: clockFontSize(in: geometry.size),
-                        ringSize: min(geometry.size.width, geometry.size.height) * 0.9
-                    )
-                    .frame(width: geometry.size.width, height: geometry.size.height)
-                }
-            } else {
-                clockFace(fontSize: mainTimerFontSize, ringSize: progressRingSize)
-            }
-
-            // "Tap to Start" hint in idle state
-            if viewModel.state == .idle {
-                Text("Tap to Start")
-                    .font(.system(size: 16, weight: .medium, design: .rounded))
-                    .foregroundColor(.white.opacity(0.5))
-                    .transition(.opacity)
-            }
-
-            // AMRAP elapsed time
-            if viewModel.timerType == .amrap && viewModel.state == .running {
-                HStack(spacing: 6) {
-                    Text("Elapsed:")
-                        .font(.system(size: 14, weight: .medium, design: .rounded))
-                        .foregroundColor(.secondary)
-                    Text(viewModel.elapsedTimeText)
-                        .font(.system(size: elapsedTimeFontSize, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundColor(.white.opacity(0.7))
-                }
-                .accessibilityLabel("Elapsed Time: \(viewModel.elapsedTimeText)")
-            }
-
-            // EMOM total elapsed
-            if viewModel.timerType == .emom && viewModel.state == .running {
-                HStack(spacing: 6) {
-                    Text("Total:")
-                        .font(.system(size: 14, weight: .medium, design: .rounded))
-                        .foregroundColor(.secondary)
-                    Text(viewModel.emomElapsedTimeText)
-                        .font(.system(size: elapsedTimeFontSize, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundColor(.white.opacity(0.7))
-                }
-                .accessibilityLabel("Total Elapsed: \(viewModel.emomElapsedTimeText)")
             }
         }
-        .contentShape(Rectangle())
-        .gesture(
-            DragGesture(minimumDistance: 0)
-                .onChanged { _ in timeDisplayPressed = true }
-                .onEnded { value in
-                    timeDisplayPressed = false
-                    // Treat as tap if drag distance is small
-                    let distance = sqrt(pow(value.translation.width, 2) + pow(value.translation.height, 2))
-                    guard distance < 10 else { return }
-                    if viewModel.state == .idle {
-                        viewModel.startTapped()
-                    } else if viewModel.state == .running {
-                        viewModel.pauseTapped()
-                    } else if viewModel.state == .paused {
-                        viewModel.resumeTapped()
+        .padding(.horizontal, horizontalSizeClass == .regular ? 32 : 12)
+        .padding(.top, 50)
+        .padding(.bottom, 8)
+    }
+
+    private var logButton: some View {
+        Button {
+            viewModel.completeRound()
+            showRoundUndoToast(roundNumber: viewModel.roundCount)
+        } label: {
+            Label("Log Round", systemImage: "plus")
+                .font(.title3.bold()).frame(maxWidth: .infinity, minHeight: 60)
+                .background(accentColorForTimerType, in: RoundedRectangle(cornerRadius: 16))
+                .foregroundColor(.black)
+        }
+        .accessibilityLabel("Tap to complete round \(viewModel.roundCount + 1)")
+    }
+
+    private var workoutHeader: some View {
+        HStack(spacing: 10) {
+            Label(viewModel.timerTypeDisplayName.uppercased(), systemImage: "timer")
+                .foregroundColor(accentColorForTimerType)
+            Spacer()
+            if isLandscape && !performance { counter }
+            Spacer()
+            if viewModel.numSets > 1 {
+                Text("SET \(viewModel.currentSet) / \(viewModel.numSets)")
+            }
+            Button {
+                performance.toggle()
+                SettingsManager.shared.setPerformance(performance, for: viewModel.timerType)
+            } label: {
+                Image(systemName: performance ? "clock" : "chart.bar.fill")
+                    .frame(width: 46, height: 46)
+                    .background(.white.opacity(0.1), in: Circle())
+            }
+            .foregroundColor(accentColorForTimerType)
+            .accessibilityLabel(performance ? "Switch to Clock" : "Switch to Performance")
+        }
+        .font(.headline).lineLimit(1).minimumScaleFactor(0.6)
+    }
+
+    private var counter: some View {
+        let interval = viewModel.timerType == .emom
+        return HStack(spacing: 8) {
+            Text(interval ? "\(viewModel.currentInterval) / \(viewModel.numIntervals)" : "\(viewModel.roundCount)")
+                .font(.system(size: isLandscape && !performance ? 26 : 38, weight: .bold))
+                .foregroundColor(accentColorForTimerType)
+            Text(interval ? "INTERVAL" : "ROUNDS LOGGED").font(.headline)
+        }
+        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.55)
+    }
+
+    private var clockReference: String {
+        switch viewModel.timerType {
+        case .forTime:
+            return "Set elapsed · " + (viewModel.configuration.timeCapSeconds.map { TimeFormatter.format(Double($0)) + " cap" } ?? "No cap")
+        case .amrap: return "Set remaining"
+        case .emom: return "Interval remaining"
+        }
+    }
+
+    private var clockDisplay: some View {
+        GeometryReader { proxy in
+            let size = proxy.size
+            let ring = !performance && !isLandscape && viewModel.progress != nil
+            let diameter = min(size.width, size.height) * 0.95
+            let digits = ring ? diameter * 0.29 : min(size.width * (performance ? 0.32 : 0.26), size.height * 0.64)
+            ZStack {
+                if ring, let fraction = viewModel.progress {
+                    Circle().stroke(.white.opacity(0.13), lineWidth: diameter * 0.038)
+                        .overlay(Circle().trim(from: 0, to: fraction)
+                            .stroke(accentColorForTimerType, style: StrokeStyle(lineWidth: diameter * 0.038, lineCap: .round))
+                            .rotationEffect(.degrees(-90)))
+                        .frame(width: diameter, height: diameter)
+                        .accessibilityHidden(true)
+                }
+                VStack(spacing: 4) {
+                    Text(viewModel.state == .paused ? "PAUSED · " + clockReference.uppercased() : clockReference.uppercased())
+                        .font(.system(size: min(23, max(12, digits * 0.14)), weight: .semibold))
+                        .foregroundColor(.secondary)
+                    Text(viewModel.timeText)
+                        .font(.system(size: digits, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundColor(viewModel.state == .paused ? .yellow : .white)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityLabel((viewModel.timerType == .forTime ? "Elapsed Time: " : clockReference + ": ") + viewModel.timeText)
+                    if !ring, let fraction = viewModel.progress {
+                        ProgressView(value: fraction).tint(accentColorForTimerType)
+                            .accessibilityLabel(clockReference)
                     }
                 }
-        )
-        .scaleEffect(timeDisplayPressed ? 0.95 : 1.0)
-        .animation(.easeInOut(duration: 0.1), value: timeDisplayPressed)
-    }
-
-    private func clockFace(fontSize: CGFloat, ringSize: CGFloat) -> some View {
-        ZStack {
-            // Progress ring (thin, behind digits)
-            if let progress = viewModel.progress, viewModel.state == .running {
-                Circle()
-                    .stroke(accentColorForTimerType.opacity(0.15), lineWidth: 4)
-                    .frame(width: ringSize, height: ringSize)
-                Circle()
-                    .trim(from: 0, to: CGFloat(progress))
-                    .stroke(accentColorForTimerType.opacity(0.6), style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                    .frame(width: ringSize, height: ringSize)
-                    .rotationEffect(.degrees(-90))
-                    .animation(.linear(duration: 0.25), value: progress)
+                .frame(width: ring ? diameter * 0.83 : size.width)
             }
-
-            Text(viewModel.timeText)
-                .font(.system(size: fontSize, weight: .bold, design: .rounded))
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.3)
-                .foregroundColor(.white)
-                .opacity((viewModel.state == .idle || viewModel.state == .paused) ? 0.3 : 1.0)
-                .saturation((viewModel.state == .idle || viewModel.state == .paused) ? 0.7 : 1.0)
-                .accessibilityLabel(viewModel.timerType == .amrap ? "Time Remaining: \(viewModel.timeText)" : "Elapsed Time: \(viewModel.timeText)")
-
-            // Play Icon Overlay (idle)
-            if viewModel.state == .idle {
-                Image(systemName: "play.fill")
-                    .font(.system(size: isLandscape ? 60 : 100))
-                    .foregroundColor(.white.opacity(0.9))
-                    .shadow(color: .black.opacity(0.4), radius: 10, x: 0, y: 4)
-            }
-
-            // Paused state: pulsing play icon + PAUSED label
-            if viewModel.state == .paused {
-                VStack(spacing: 8) {
-                    Image(systemName: "play.fill")
-                        .font(.system(size: isLandscape ? 50 : 80))
-                        .foregroundColor(.white.opacity(0.9))
-                        .shadow(color: .black.opacity(0.4), radius: 10, x: 0, y: 4)
-                        .scaleEffect(pausePulse ? 1.1 : 0.95)
-                        .opacity(pausePulse ? 1.0 : 0.6)
-                        .animation(.easeInOut(duration: 1.0).repeatForever(autoreverses: true), value: pausePulse)
-
-                    Text("PAUSED")
-                        .font(.system(size: isLandscape ? 16 : 20, weight: .bold, design: .rounded))
-                        .foregroundColor(.yellow)
-                        .tracking(2)
-                }
-                .onAppear { pausePulse = true }
-                .onDisappear { pausePulse = false }
-            }
+            .lineLimit(1).minimumScaleFactor(0.35)
+            .frame(width: size.width, height: size.height)
         }
     }
 
-    // Scale using the space left after layout of the other workout controls.
+    private var metrics: some View {
+        VStack(spacing: 8) {
+            counter
+            if performance {
+                let emom = viewModel.timerType == .emom
+                let left = Double(viewModel.configuration.totalDurationSeconds ?? 0) - viewModel.getCurrentElapsed()
+                HStack(spacing: 0) {
+                    metric(emom ? "SET ELAPSED" : "THIS ROUND", emom ? viewModel.emomElapsedTimeText : viewModel.currentRoundTimeText)
+                    Divider()
+                    metric(emom ? "SET LEFT" : "LAST ROUND", emom ? TimeFormatter.format(left) : viewModel.lastRoundSplitTime.map(TimeFormatter.format) ?? "—")
+                }
+                .padding(10)
+                .frame(maxHeight: 130)
+                .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 18))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func metric(_ title: String, _ value: String) -> some View {
+        VStack(spacing: 4) {
+            Text(title).font(.caption.bold()).foregroundColor(.secondary)
+            Text(value).font(.system(size: 40, weight: .semibold)).monospacedDigit()
+        }
+        .lineLimit(1).minimumScaleFactor(0.4).frame(maxWidth: .infinity)
+    }
+
     private func clockFontSize(in size: CGSize) -> CGFloat {
         max(1, min(size.width * 0.40, size.height * 0.85))
     }
 
     // MARK: - Secondary Info View
-    private var secondaryInfoView: some View {
-        VStack(spacing: 8) {
-            if viewModel.numSets > 1 {
-                InfoPill(
-                    icon: "square.stack.3d.up.fill",
-                    text: "Set \(viewModel.currentSet) of \(viewModel.numSets)"
-                )
-                .accessibilityLabel("Set \(viewModel.currentSet) of \(viewModel.numSets)")
-            }
-
-            if viewModel.timerType == .emom {
-                InfoPill(
-                    icon: "clock.fill",
-                    text: "Interval \(viewModel.currentInterval) of \(viewModel.numIntervals)"
-                )
-            }
-        }
-    }
-
     private var isLandscape: Bool {
         verticalSizeClass == .compact || isIPadLandscape
     }

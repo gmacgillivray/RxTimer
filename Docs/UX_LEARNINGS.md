@@ -35,3 +35,7 @@ Rather than sprinkling `if settings.audioEnabled` throughout the ViewModel, the 
 ## Testing compound controls
 
 Query the accessibility button directly when a SwiftUI control contains text with the same label. Searching all descendants can match both the label and its parent, preventing XCTest from reaching the gesture. Validate the action by checking the resulting state as well as the control's existence.
+
+### Active layout changes
+
+Layout is presentation state keyed by timer type. Keep the workout view model outside the layout branch. Use the actual available geometry after safe-area insets and splits. Test the clock and round button for vertical separation in either orientation rather than fixing the button to a particular side of the clock.

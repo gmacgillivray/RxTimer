@@ -67,13 +67,19 @@ final class WorkoutRepeatUITests: XCTestCase {
         let clock = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Elapsed Time: ")).firstMatch
         XCTAssertTrue(round.isHittable)
         XCTAssertTrue(clock.exists)
-        XCTAssertGreaterThan(round.frame.midX, clock.frame.midX)
-        XCTAssertLessThan(round.frame.width, 220)
+        XCTAssertGreaterThan(round.frame.minY, clock.frame.maxY)
+        let switcher = app.buttons["Switch to Clock"]
+        XCTAssertTrue(switcher.isHittable)
+        switcher.tap()
+        XCTAssertTrue(app.buttons["Switch to Performance"].waitForExistence(timeout: 3))
+        XCTAssertTrue(round.isHittable)
+        attachScreenshot("Clock landscape")
+        app.buttons["Switch to Performance"].tap()
         XCTAssertGreaterThan(clock.frame.width, app.frame.width * 0.52)
         attachScreenshot("Landscape round control")
 
         XCUIDevice.shared.orientation = .portrait
-        expectation(for: NSPredicate { _, _ in round.frame.midY > clock.frame.midY }, evaluatedWith: nil)
+        expectation(for: NSPredicate { _, _ in app.frame.height > app.frame.width && round.frame.midY > clock.frame.midY }, evaluatedWith: nil)
         waitForExpectations(timeout: 5)
         XCTAssertGreaterThan(clock.frame.width, app.frame.width * 0.78)
         XCTAssertTrue(round.isHittable)

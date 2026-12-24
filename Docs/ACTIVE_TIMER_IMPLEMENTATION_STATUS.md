@@ -7,7 +7,7 @@ Read the [implementation plan](ACTIVE_TIMER_IMPLEMENTATION_PLAN.md) before start
 | 1 | Baseline and regression tests | Passed |
 | 2 | Reversible engine transitions | Passed |
 | 3 | Persistence and recovery | Passed |
-| 4 | Clock and Performance | Pending |
+| 4 | Clock and Performance | Passed |
 | 5 | Running and paused actions | Pending |
 | 6 | Round pacing and cap indicators | Pending |
 | 7 | Rest and EMOM | Pending |
@@ -41,3 +41,10 @@ Read the [implementation plan](ACTIVE_TIMER_IMPLEMENTATION_PLAN.md) before start
 - Save one pre-tap snapshot with the original transition timestamp and replay from it on recovery. Never create a new five-second deadline. Suppress recovery cues. A restored result may already exist at view appearance.
 - Core Data set durations now prefer recorded work over the last logged round boundary. Use explicit taps for logged splits. A partially completed final round is not a logged split.
 - Verification: All 20 restoration tests and 173 shared tests passed, including failed history save retry and legacy snapshots.
+
+## 4. Clock and Performance
+
+- Recovery merged as #29 at b5fc6af. The settings key uses the workout type, so capped and uncapped For Time share a preference.
+- Keep one view model during rotation. The same header, metrics and clock reflow with available space. The iPad walkthrough exercised both layouts and rotation while the same set was running.
+- Retain the existing finish gesture until the next phase replaces it. The clock and bottom row are separate regions so a tap gesture can be scoped to the open area.
+- Verification: 9 settings, 174 shared and 4 smoke tests passed. Inspected portrait and both landscape variants.
