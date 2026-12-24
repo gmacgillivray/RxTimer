@@ -44,3 +44,7 @@ Use the audio session for foreground cues. The release app ships without backgro
 ## Active timer handoff
 
 The engine calls the state delegate synchronously. Entering finished can publish the summary, enqueue a durable history write and clear the active snapshot before the initiating action returns. Keep reversible actions upstream of this boundary. The persistence queue already checks the workout UUID across pending files and Core Data. Preserve the original ID through recovery and allocate a fresh one for Repeat.
+
+### Reversing a manual transition
+
+A finish request can synchronously deliver a tick before accepting the action. Distinguish a prepared checkpoint from one containing an accepted transition. Save the pre-tap rounds and precise original deadline together. Restoring from the post-transition round tracker loses the previous set on zero-rest transitions. Reconcile overdue work and rest from their original boundaries with cues suppressed.

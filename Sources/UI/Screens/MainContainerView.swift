@@ -108,6 +108,10 @@ struct MainContainerView: View {
                 WorkoutStateManager.shared.clearState()
                 return
             }
+            if savedState.manualTransition != nil {
+                navState = .activeWorkout(savedState.configuration, restoredState: savedState)
+                return
+            }
             pendingRestoredState = savedState
             showRestorePrompt = true
         }

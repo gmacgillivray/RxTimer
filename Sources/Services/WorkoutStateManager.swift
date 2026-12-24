@@ -46,7 +46,7 @@ final class WorkoutStateManager {
 
             // Check if state has expired (older than 1 hour)
             let age = Date().timeIntervalSince(state.lastUpdateTimestamp)
-            if age >= expiryDuration {
+            if age >= expiryDuration && state.manualTransition == nil {
                 if archiveExpiredWorkout(state) {
                     clearState()
                 }

@@ -29,6 +29,7 @@ public struct WorkoutState: Codable {
     var currentInterval: Int?
     var repCount: Int
     var roundCount: Int
+    var manualTransition: TimerEngine.ManualTransition? = nil
     var progress: WorkoutProgress? = nil
 
     public init(
