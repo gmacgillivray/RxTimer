@@ -198,6 +198,7 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
     }
 
     func pauseTapped() {
+        engine.acceptSetTransition()
         engine.pause()
         saveState()
     }
@@ -208,6 +209,7 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
     }
 
     func resetTapped() {
+        checkpoint = nil
         engine.reset()
         result = nil
         audioCoordinator.reset()
@@ -313,6 +315,7 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
 
     func skipRest() {
         engine.skipRest()
+        saveState()
     }
 
     // MARK: - State Management

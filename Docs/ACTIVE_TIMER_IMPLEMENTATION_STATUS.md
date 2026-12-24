@@ -8,7 +8,7 @@ Read the [implementation plan](ACTIVE_TIMER_IMPLEMENTATION_PLAN.md) before start
 | 2 | Reversible engine transitions | Passed |
 | 3 | Persistence and recovery | Passed |
 | 4 | Clock and Performance | Passed |
-| 5 | Running and paused actions | Pending |
+| 5 | Running and paused actions | Passed |
 | 6 | Round pacing and cap indicators | Pending |
 | 7 | Rest and EMOM | Pending |
 | 8 | Integration and polish | Pending |
@@ -48,3 +48,10 @@ Read the [implementation plan](ACTIVE_TIMER_IMPLEMENTATION_PLAN.md) before start
 - Keep one view model during rotation. The same header, metrics and clock reflow with available space. The iPad walkthrough exercised both layouts and rotation while the same set was running.
 - Retain the existing finish gesture until the next phase replaces it. The clock and bottom row are separate regions so a tap gesture can be scoped to the open area.
 - Verification: 9 settings, 174 shared and 4 smoke tests passed. Inspected portrait and both landscape variants.
+
+## 5. Active actions
+
+- Layouts merged as #30 at 872c4f2. The timing region owns the pause gesture. Header switches, feedback, split details and actions are siblings, so they can never trigger a parent pause tap.
+- The header hint doubles as the accessible Pause workout button. A pending terminal finish replaces ordinary pause actions until expiry. A SwiftUI timeline displays the engine deadline and cannot finalize a result.
+- After a manual set change, Skip Rest, a new log or an explicit pause accepts the new set. Display-only changes leave the deadline intact. Test the original tap time after backgrounding and on Repeat.
+- Verification: 19 focused, 174 shared and 4 smoke tests passed. Screenshots show equal targets, a clear toast above the row with Splits expanded, and rest Undo.

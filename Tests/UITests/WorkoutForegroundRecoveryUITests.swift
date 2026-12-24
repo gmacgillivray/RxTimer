@@ -29,6 +29,8 @@ final class WorkoutForegroundRecoveryUITests: XCTestCase {
 
         app.buttons["Pause workout"].tap()
         app.buttons["endWorkoutEarly"].tap()
-        app.buttons["Finish and return to home"].tap()
+        let done = app.buttons["Finish and return to home"]
+        XCTAssertTrue(done.waitForExistence(timeout: 9))
+        done.tap()
     }
 }

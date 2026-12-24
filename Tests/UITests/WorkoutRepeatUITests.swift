@@ -13,6 +13,9 @@ final class WorkoutRepeatUITests: XCTestCase {
         app.launch()
         startForTime(in: app)
         attachScreenshot("Running final set")
+        app.buttons["Finish Workout"].tap()
+        app.buttons["Undo finish"].tap()
+        XCTAssertTrue(app.buttons["Finish Workout"].waitForExistence(timeout: 3))
         for _ in 0..<2 {
             endWorkout(in: app)
             app.buttons["Repeat this workout"].tap()
@@ -62,7 +65,7 @@ final class WorkoutRepeatUITests: XCTestCase {
         app.buttons["Start Workout"].tap()
         skipCountdown(in: app)
 
-        XCTAssertTrue(app.buttons["endWorkoutEarly"].isHittable)
+        XCTAssertTrue(app.buttons["Finish Set"].isHittable)
         let round = app.buttons["Tap to complete round 1"]
         let clock = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Elapsed Time: ")).firstMatch
         XCTAssertTrue(round.isHittable)
@@ -93,9 +96,9 @@ final class WorkoutRepeatUITests: XCTestCase {
         XCTAssertTrue(split.waitForExistence(timeout: 5))
         XCTAssertTrue(clock.isHittable)
         XCTAssertTrue(app.buttons["Tap to complete round 2"].isHittable)
-        XCTAssertTrue(app.buttons["Complete Set 1 of 2"].isHittable)
+        XCTAssertTrue(app.buttons["Finish Set"].isHittable)
         attachScreenshot("Portrait larger clock with splits")
-        app.buttons["Complete Set 1 of 2"].tap()
+        app.buttons["Finish Set"].tap()
         let skipRest = app.buttons["Skip Rest and Start Next Set"]
         XCTAssertTrue(skipRest.waitForExistence(timeout: 5))
         XCTAssertTrue(skipRest.isHittable)
@@ -142,11 +145,10 @@ final class WorkoutRepeatUITests: XCTestCase {
 
     private func endWorkout(in app: XCUIApplication) {
         XCTAssertFalse(app.buttons["endWorkoutEarly"].exists)
-        let slider = app.buttons["Slide to Finish"]
-        XCTAssertTrue(slider.waitForExistence(timeout: 5))
-        let thumb = slider.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
-            .withOffset(CGVector(dx: 30, dy: 0))
-        thumb.press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)))
-        XCTAssertTrue(app.buttons["Repeat this workout"].waitForExistence(timeout: 5))
+        let finish = app.buttons["Finish Workout"]
+        XCTAssertTrue(finish.waitForExistence(timeout: 5))
+        finish.tap()
+        XCTAssertTrue(app.buttons["Undo finish"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Repeat this workout"].waitForExistence(timeout: 9))
     }
 }
