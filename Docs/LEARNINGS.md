@@ -40,3 +40,7 @@ The extracted classes (`RoundTracker`, `DisplayThrottler`, `TimeFormatter`) are 
 Suspend display updates when the app resigns active. On return, let `TimerEngine` consume elapsed phases at their deadlines and publish the current phase. Keep state updates and finalization enabled during reconciliation, and skip cues and announcements for missed boundaries. Existing cold-launch recovery still opens a saved workout paused.
 
 Use the audio session for foreground cues. The release app ships without background audio or workout notifications. For on-device checks, use the [soak checklist](../QA/SoakTestChecklist.md).
+
+## Active timer handoff
+
+The engine calls the state delegate synchronously. Entering finished can publish the summary, enqueue a durable history write and clear the active snapshot before the initiating action returns. Keep reversible actions upstream of this boundary. The persistence queue already checks the workout UUID across pending files and Core Data. Preserve the original ID through recovery and allocate a fresh one for Repeat.

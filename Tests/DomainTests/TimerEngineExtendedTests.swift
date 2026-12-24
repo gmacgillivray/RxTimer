@@ -347,3 +347,23 @@ final class TimerEngineExtendedTests: XCTestCase {
         engine.finish()
     }
 }
+
+extension TimerEngineExtendedTests {
+    func testWorkAndActualRestAreCountedOnce() {
+        var time = Date()
+        let config = TimerConfiguration(timerType: .forTime, numSets: 2, restDurationSeconds: 30)
+        let engine = TimerEngine(configuration: config, restoredState: nil, now: { time })
+        engine.start()
+        engine.skipCountdown()
+        time.addTimeInterval(15)
+        engine.completeSet()
+        time.addTimeInterval(3)
+        engine.skipRest()
+        time.addTimeInterval(6)
+        engine.completeSet()
+        engine.finish()
+        XCTAssertEqual(engine.getTotalDuration(), 24)
+        XCTAssertEqual(engine.setDurations.map(\.workingTime), [15, 6])
+        XCTAssertEqual(engine.setDurations.map(\.restTime), [3, 0])
+    }
+}

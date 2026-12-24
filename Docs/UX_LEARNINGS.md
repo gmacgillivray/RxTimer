@@ -31,3 +31,7 @@ A simple `UserDefaults`-backed `@Published` property pattern is sufficient. No n
 
 ### Not adding settings checks everywhere
 Rather than sprinkling `if settings.audioEnabled` throughout the ViewModel, the check lives in one place per coordinator. The ViewModel doesn't even know settings exist — it just calls `handleEvent()` as before.
+
+## Testing compound controls
+
+Query the accessibility button directly when a SwiftUI control contains text with the same label. Searching all descendants can match both the label and its parent, preventing XCTest from reaching the gesture. Validate the action by checking the resulting state as well as the control's existence.
