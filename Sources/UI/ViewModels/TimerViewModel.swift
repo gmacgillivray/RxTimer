@@ -292,9 +292,12 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
 
         // Announce round completion to VoiceOver
         let splitTimeFormatted = formatTimeForVoiceOver(roundSplit.splitTime)
+        let comparison = latestCompletedRoundDelta.map {
+            ". " + TimeFormatter.roundComparison($0, round: roundCount)
+        } ?? ""
         UIAccessibility.post(
             notification: .announcement,
-            argument: "Round \(roundSplit.roundNumber) completed. Split time: \(splitTimeFormatted)"
+            argument: "Round \(roundSplit.roundNumber) completed. Split time: \(splitTimeFormatted)" + comparison
         )
 
         // Save state after round completion

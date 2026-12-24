@@ -35,6 +35,13 @@ enum TimeFormatter {
         return components.joined(separator: " ")
     }
 
+    static func roundComparison(_ seconds: TimeInterval, round: Int) -> String {
+        let delta = Int(seconds)
+        if delta == 0 { return "Same as round \(round - 1)" }
+        let direction = delta < 0 ? "faster" : "slower"
+        return "\(abs(delta))s \(direction) than round \(round - 1)"
+    }
+
     static func formatDelta(_ seconds: TimeInterval) -> String {
         let absSeconds = abs(seconds)
         let totalSeconds = Int(absSeconds)

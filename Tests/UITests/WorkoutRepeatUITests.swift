@@ -87,7 +87,12 @@ final class WorkoutRepeatUITests: XCTestCase {
         XCTAssertGreaterThan(clock.frame.width, app.frame.width * 0.78)
         XCTAssertTrue(round.isHittable)
         attachScreenshot("Portrait round control")
+        XCTAssertFalse(app.progressIndicators["timerProgress"].exists)
         round.tap()
+        app.buttons["Tap to complete round 2"].tap()
+        XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 3))
+        attachScreenshot("Round comparison")
+        app.buttons["Undo"].tap()
 
         app.buttons["Splits"].tap()
         let split = app.descendants(matching: .any).matching(

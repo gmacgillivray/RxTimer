@@ -9,7 +9,7 @@ Read the [implementation plan](ACTIVE_TIMER_IMPLEMENTATION_PLAN.md) before start
 | 3 | Persistence and recovery | Passed |
 | 4 | Clock and Performance | Passed |
 | 5 | Running and paused actions | Passed |
-| 6 | Round pacing and cap indicators | Pending |
+| 6 | Round pacing and cap indicators | Passed |
 | 7 | Rest and EMOM | Pending |
 | 8 | Integration and polish | Pending |
 
@@ -55,3 +55,10 @@ Read the [implementation plan](ACTIVE_TIMER_IMPLEMENTATION_PLAN.md) before start
 - The header hint doubles as the accessible Pause workout button. A pending terminal finish replaces ordinary pause actions until expiry. A SwiftUI timeline displays the engine deadline and cannot finalize a result.
 - After a manual set change, Skip Rest, a new log or an explicit pause accepts the new set. Display-only changes leave the deadline intact. Test the original tap time after backgrounding and on Repeat.
 - Verification: 19 focused, 174 shared and 4 smoke tests passed. Screenshots show equal targets, a clear toast above the row with Splits expanded, and rest Undo.
+
+## 6. Round pacing and cap indicators
+
+- Controls merged as #31 at 86ee292. Compare only completed splits from the same set. Keep the previous round number visible in both the temporary toast and Performance detail. Omit the comparison after a set change until two rounds have been logged.
+- Six logged rounds at 07:12 in a 15-minute For Time set correspond to 48% time progress. The same six rounds produce no progress indicator with an uncapped configuration. Never use the round count as a denominator.
+- During a pending final finish the frozen reading is set elapsed, including for countdown modes. This keeps the manual tap time distinct from the five-second recovery deadline.
+- Verification: 17 focused and 175 shared tests passed. All four smoke tests passed. Inspected the second-round toast and verified Undo restored round one.
