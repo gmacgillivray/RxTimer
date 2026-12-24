@@ -168,11 +168,14 @@ final class PersistenceController {
             workoutSet.id = UUID()
             workoutSet.setNumber = Int32(setIndex + 1)
             workoutSet.startedAt = workoutState.startTimestamp // Approximate
-            workoutSet.completedAt = wasCompleted ? pending.finishedAt : nil
-            workoutSet.wasCompleted = wasCompleted
+            let recorded = workoutState.progress?.setDurations.first { $0.setNumber == setIndex + 1 }
+            let completed = recorded.map { $0.endedEarly != true } ?? wasCompleted
+            workoutSet.completedAt = completed ? pending.finishedAt : nil
+            workoutSet.wasCompleted = completed
 
-            // Calculate set duration from rounds
-            if let lastRound = setRounds.last {
+            if let recorded {
+                workoutSet.durationSeconds = recorded.workingTime
+            } else if let lastRound = setRounds.last {
                 workoutSet.durationSeconds = lastRound.cumulativeTime
             } else {
                 workoutSet.durationSeconds = 0

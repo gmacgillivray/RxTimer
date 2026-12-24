@@ -69,7 +69,11 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
     private let throttler = DisplayThrottler()
 
     // MARK: - Round Tracking
-    private let roundTracker: RoundTracker
+    private var roundTracker: RoundTracker
+    private var checkpoint: WorkoutState?
+    var manualTransition: TimerEngine.ManualTransition? { engine.pendingTransition }
+    var undoSeconds: Int { engine.undoSeconds }
+    private var restoringRounds = false
 
     // MARK: - Last Round Tracking (for display)
     @Published var lastRoundSplitTime: TimeInterval? = nil
@@ -163,6 +167,12 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
 
         // Setup background/foreground notifications for state saving
         setupLifecycleObservers()
+        if let prior = restoredState, let transition = prior.manualTransition {
+            checkpoint = prior
+            state = transition.paused ? .paused : .running
+            self.engine.recoverTransition(transition)
+            saveState()
+        }
     }
 
 
@@ -217,6 +227,37 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
         throttler.resetAll()
     }
 
+    func requestManualFinish(endEntireWorkout: Bool = false) {
+        guard engine.pendingTransition == nil, state == .running || state == .paused else { return }
+        saveState()
+        checkpoint = workoutState
+        guard engine.requestFinish(endEntireWorkout: endEntireWorkout) else {
+            checkpoint = nil
+            return
+        }
+        saveState()
+    }
+
+    func undoManualFinish() {
+        guard let prior = checkpoint else { return }
+        let restored = engine.undoFinish {
+            restoringRounds = true
+            workoutState = prior
+            workoutState.manualTransition = nil
+            roundTracker = RoundTracker(numSets: numSets, restoredState: prior)
+            currentSet = prior.currentSet
+            roundCount = prior.roundCount
+            repCount = prior.repCount
+            lastRoundSplitTime = roundTracker.lastRoundSplitTime
+            throttler.resetAll()
+        }
+        restoringRounds = false
+        if restored {
+            currentInterval = engine.currentInterval
+            saveState()
+        }
+    }
+
     func finishTapped() {
         engine.finish()
     }
@@ -236,6 +277,7 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
     func completeRound() {
         guard state == .running else { return }
 
+        engine.acceptSetTransition()
         let currentTime = engine.getCurrentElapsed()
         let roundSplit = roundTracker.completeRound(currentElapsed: currentTime)
 
@@ -302,6 +344,13 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
     private func saveState() {
         guard state != .idle && state != .finished else { return }
 
+        if let transition = engine.pendingTransition, var prior = checkpoint {
+            prior.manualTransition = transition
+            checkpoint = prior
+            stateManager.saveState(prior)
+            return
+        }
+        workoutState.manualTransition = nil
         // Update workout state with current values
         workoutState.state = state
         workoutState.lastUpdateTimestamp = Date()
@@ -331,9 +380,7 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
         guard result == nil else { return }
 
         let wasCompleted = completion == .completed
-        if wasCompleted, let finalSet = engine.setDurations.last {
-            roundTracker.completeFinalRound(currentElapsed: finalSet.workingTime, currentSet: currentSet)
-        } else if !wasResting {
+        if !wasResting {
             roundTracker.saveCurrentSetRounds(currentSet: currentSet)
         }
 
@@ -356,6 +403,9 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
             setDurations: getSetDurations(),
             timestamp: workoutState.startTimestamp
         )
+        workoutState.manualTransition = nil
+        workoutState.progress = WorkoutProgress(completedRoundSplits: allRounds, currentSetRounds: [],
+                                               setDurations: engine.setDurations, restElapsed: nil)
         workoutState.elapsedSeconds = summary.duration
         if persistence.saveWorkout(workoutState, wasCompleted: summary.wasCompleted, roundSplits: allRounds) {
             clearSavedState()
@@ -365,6 +415,10 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
 
     // MARK: - Timer Engine Delegate
     func timerDidTick(elapsed: TimeInterval, remaining: TimeInterval?) {
+        if checkpoint?.manualTransition != nil && engine.pendingTransition == nil && !restoringRounds {
+            checkpoint = nil
+            saveState()
+        }
         let now = Date()
 
         if state == .countdown {
@@ -449,7 +503,7 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
         let previousState = state
         let wasResting = previousState == .resting || workoutState.progress?.restElapsed != nil
         let movedToNextSet = currentSet != engine.currentSetNumber
-        if previousState == .running && (newState == .resting || movedToNextSet) {
+        if !restoringRounds && previousState == .running && (newState == .resting || movedToNextSet) {
             roundTracker.saveCurrentSetRounds(currentSet: currentSet)
             roundTracker.resetForNewSet()
             roundCount = 0

@@ -103,6 +103,17 @@ public final class TimerEngine {
         return true
     }
 
+    // Recovery starts with the pre-tap snapshot and replays the original deadline.
+    func recoverTransition(_ transition: ManualTransition) {
+        guard transition.set == currentSet, state == .paused else { return }
+        isReconcilingForeground = true
+        state = transition.paused ? .paused : .running
+        applyTransition(transition)
+        isReconcilingForeground = false
+        suspendDisplayUpdates()
+        reconcileForeground()
+    }
+
     private func applyTransition(_ transition: ManualTransition) {
         pendingTransition = transition
         if transition.endsWorkout {
@@ -121,13 +132,14 @@ public final class TimerEngine {
     }
 
     @discardableResult
-    func undoFinish() -> Bool {
+    func undoFinish(beforeRestore: () -> Void = {}) -> Bool {
         let timestamp = now()
         guard let previous = pendingTransition, timestamp < previous.deadline else {
             advance(to: timestamp)
             return false
         }
         pendingTransition = nil
+        beforeRestore()
         completedSetDurations = previous.durations
         currentSet = previous.set
         accumulated = previous.elapsed
@@ -204,6 +216,7 @@ public final class TimerEngine {
     }
 
     private func start(at timestamp: Date) {
+        guard pendingTransition?.endsWorkout != true else { return }
         guard state == .idle || state == .paused || state == .resting else { return }
 
         if isRestPaused {

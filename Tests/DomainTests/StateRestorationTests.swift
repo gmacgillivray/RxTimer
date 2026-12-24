@@ -432,3 +432,49 @@ final class StateRestorationTests: XCTestCase {
         XCTAssertNotNil(loadedState)
     }
 }
+
+extension StateRestorationTests {
+    func testManualTransitionSurvivesRealReloadAndExpiresOnce() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = PersistenceController(inMemory: true)
+        let config = TimerConfiguration(timerType: .forTime, numSets: 2, restDurationSeconds: 2)
+        var time = Date()
+        func reload() -> (TimerViewModel, TimerEngine) {
+            let manager = WorkoutStateManager(userDefaults: defaults, persistence: store)
+            let saved = manager.loadState()
+            let engine = TimerEngine(configuration: config, restoredState: saved, now: { time })
+            let vm = TimerViewModel(configuration: config, restoredState: saved,
+                                    stateManager: manager, persistence: store, engine: engine)
+            return (vm, engine)
+        }
+        let (original, first) = reload()
+        original.startTapped()
+        original.skipCountdown()
+        time.addTimeInterval(10)
+        original.completeRound()
+        original.requestManualFinish()
+        first.suspendDisplayUpdates()
+        time.addTimeInterval(3)
+        let (resumed, second) = reload()
+        XCTAssertEqual(resumed.currentSet, 2)
+        resumed.undoManualFinish()
+        XCTAssertEqual(resumed.currentSet, 1)
+        XCTAssertEqual(resumed.roundCount, 1)
+        XCTAssertEqual(resumed.getCurrentElapsed(), 13, accuracy: 0.001)
+        resumed.requestManualFinish()
+        resumed.skipRest()
+        time.addTimeInterval(7)
+        resumed.requestManualFinish()
+        second.suspendDisplayUpdates()
+        XCTAssertTrue(store.fetchAllWorkouts().isEmpty)
+        time.addTimeInterval(5)
+        let (final, _) = reload()
+        let result = try XCTUnwrap(final.result)
+        XCTAssertEqual(result.duration, 20, accuracy: 0.001)
+        XCTAssertEqual(result.roundSplits.map(\.count), [1, 0])
+        final.requestManualFinish()
+        XCTAssertEqual(store.fetchAllWorkouts().map(\.id), [result.id])
+    }
+}

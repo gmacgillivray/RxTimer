@@ -160,6 +160,7 @@ struct TimerView: View {
             }
         }
         .onAppear {
+            if let result = viewModel.result { onFinish?(result) }
             UIApplication.shared.isIdleTimerDisabled = viewModel.state != .idle && viewModel.state != .finished
         }
         .onDisappear {

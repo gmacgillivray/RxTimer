@@ -6,7 +6,7 @@ Read the [implementation plan](ACTIVE_TIMER_IMPLEMENTATION_PLAN.md) before start
 | --- | --- | --- |
 | 1 | Baseline and regression tests | Passed |
 | 2 | Reversible engine transitions | Passed |
-| 3 | Persistence and recovery | Pending |
+| 3 | Persistence and recovery | Passed |
 | 4 | Clock and Performance | Pending |
 | 5 | Running and paused actions | Pending |
 | 6 | Round pacing and cap indicators | Pending |
@@ -33,3 +33,11 @@ Read the [implementation plan](ACTIVE_TIMER_IMPLEMENTATION_PLAN.md) before start
 - Undo restores pre-tap work plus time since the tap for a running set. A paused termination remains paused. Rest starts at the tap and can already have advanced to the next set when Undo arrives.
 - Handoff to persistence: save the prior round checkpoint before requesting the synchronous transition. Restore it before an Undo drives delegate callbacks. Preserve fractions in the timestamp because ISO 8601 snapshots currently encode dates at second precision.
 - Verification: 21 focused engine and 172 shared tests passed. No UI changes.
+
+## 3. Transition recovery
+
+- Engine work merged as #28 at 6ff32e0. The first real-reload test restored set 1 with zero rounds instead of reaching set 2 and allowing Undo back to one logged round.
+- Cause: requestFinish advances the engine before it decides whether a natural deadline takes precedence. The synchronous tick discarded a newly prepared checkpoint. Only discard a checkpoint after it has held an actual manual transition and that transition has ended.
+- Save one pre-tap snapshot with the original transition timestamp and replay from it on recovery. Never create a new five-second deadline. Suppress recovery cues. A restored result may already exist at view appearance.
+- Core Data set durations now prefer recorded work over the last logged round boundary. Use explicit taps for logged splits. A partially completed final round is not a logged split.
+- Verification: All 20 restoration tests and 173 shared tests passed, including failed history save retry and legacy snapshots.
