@@ -197,3 +197,22 @@ final class RoundTrackerTests: XCTestCase {
         XCTAssertEqual(tracker.allRoundSplits[1].count, 2)
     }
 }
+
+extension RoundTrackerTests {
+    func testPacingWordsAndCapFraction() throws {
+        XCTAssertEqual(TimeFormatter.roundComparison(-2, round: 3), "2s faster than round 2")
+        XCTAssertEqual(TimeFormatter.roundComparison(5, round: 2), "5s slower than round 1")
+        XCTAssertEqual(TimeFormatter.roundComparison(0, round: 4), "Same as round 3")
+        for cap in [900, nil] {
+            let config = TimerConfiguration(timerType: .forTime, timeCapSeconds: cap)
+            let state = WorkoutState(configuration: config, state: .paused, elapsedSeconds: 432, roundCount: 6)
+            let model = TimerViewModel(configuration: config, restoredState: state)
+            if cap != nil {
+                XCTAssertEqual(try XCTUnwrap(model.progress), 0.48, accuracy: 0.001)
+            } else {
+                XCTAssertNil(model.progress)
+            }
+            XCTAssertEqual(model.roundCount, 6)
+        }
+    }
+}

@@ -184,7 +184,7 @@ struct TimerView: View {
                     }
 
                     if let delta = undoToastDelta {
-                        Text(TimeFormatter.formatDelta(delta))
+                        Text(TimeFormatter.roundComparison(delta, round: undoToastRoundNumber))
                             .font(.system(size: horizontalSizeClass == .regular ? 18 : 14, weight: .medium, design: .rounded))
                             .foregroundColor(completedRoundDeltaColor(delta))
                     }
@@ -437,15 +437,16 @@ struct TimerView: View {
                     Text(displayReference)
                         .font(.system(size: min(23, max(12, digits * 0.14)), weight: .semibold))
                         .foregroundColor(.secondary)
-                    Text(viewModel.timeText)
+                    Text(displayTime)
                         .font(.system(size: digits, weight: .bold, design: .rounded))
                         .monospacedDigit()
                         .foregroundColor(viewModel.state == .paused ? .yellow : .white)
                         .frame(maxWidth: .infinity)
-                        .accessibilityLabel((viewModel.timerType == .forTime ? "Elapsed Time: " : clockReference + ": ") + viewModel.timeText)
+                        .accessibilityLabel((viewModel.timerType == .forTime ? "Elapsed Time: " : displayReference + ": ") + displayTime)
                     if !ring, let fraction = viewModel.progress {
                         ProgressView(value: fraction).tint(accentColorForTimerType)
                             .accessibilityLabel(clockReference)
+                            .accessibilityIdentifier("timerProgress")
                     }
                 }
                 .frame(width: ring ? diameter * 0.83 : size.width)
@@ -469,6 +470,12 @@ struct TimerView: View {
                 .padding(10)
                 .frame(maxHeight: 130)
                 .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 18))
+                if !emom, let difference = viewModel.latestCompletedRoundDelta {
+                    let delta = difference.rounded(.towardZero)
+                    Text(TimeFormatter.roundComparison(delta, round: viewModel.roundCount))
+                        .font(.headline).lineLimit(1).minimumScaleFactor(0.6)
+                        .foregroundColor(completedRoundDeltaColor(delta))
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -500,8 +507,15 @@ struct TimerView: View {
         viewModel.timerType.workoutAccent
     }
 
+    private var displayTime: String {
+        if let transition = viewModel.manualTransition, transition.endsWorkout {
+            return TimeFormatter.format(transition.elapsed)
+        }
+        return viewModel.timeText
+    }
+
     private var displayReference: String {
-        if viewModel.manualTransition?.endsWorkout == true { return "FINAL SET TIME" }
+        if viewModel.manualTransition?.endsWorkout == true { return "SET ELAPSED" }
         return (viewModel.state == .paused ? "PAUSED · " : "") + clockReference.uppercased()
     }
 
