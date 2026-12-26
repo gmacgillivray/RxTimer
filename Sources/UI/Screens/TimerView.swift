@@ -586,16 +586,10 @@ struct TimerView: View {
         if viewModel.manualTransition?.endsWorkout == true {
             finishRecovery
         } else if viewModel.state == .paused {
-            HStack(spacing: 12 * timerScale) {
-                if viewModel.roundCount > 0 && viewModel.timerType != .emom {
-                    Button("Undo Last Round", action: viewModel.undoLastRound)
-                        .tint(accentColorForTimerType)
-                }
-                Button("End Workout", role: .destructive) {
-                    viewModel.requestManualFinish(endEntireWorkout: true)
-                }
-                .accessibilityIdentifier("endWorkoutEarly")
+            Button("End Workout", role: .destructive) {
+                viewModel.requestManualFinish(endEntireWorkout: true)
             }
+            .accessibilityIdentifier("endWorkoutEarly")
             .font(.system(size: 15 * timerScale, weight: .semibold))
             .lineLimit(1).minimumScaleFactor(0.7)
             .buttonStyle(.bordered)
