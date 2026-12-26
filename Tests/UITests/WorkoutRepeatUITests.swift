@@ -293,6 +293,12 @@ extension WorkoutRepeatUITests {
                 app.buttons[performance ? "Switch to Clock" : "Switch to Performance"].tap()
             }
         }
+        app.buttons["Pause workout"].tap()
+        app.buttons["endWorkoutEarly"].tap()
+        app.buttons["Undo finish"].tap()
+        let resume = app.buttons["Resume from clock"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 3))
+        resume.tap()
         endWorkout(in: app)
     }
 }

@@ -586,11 +586,15 @@ struct TimerView: View {
         if viewModel.manualTransition?.endsWorkout == true {
             finishRecovery
         } else if viewModel.state == .paused {
-            Button("End Workout", role: .destructive) {
+            Button(role: .destructive) {
                 viewModel.requestManualFinish(endEntireWorkout: true)
+            } label: {
+                Text("End Workout")
+                    .padding(.horizontal, 4 * timerScale)
+                    .padding(.vertical, 2 * timerScale)
             }
             .accessibilityIdentifier("endWorkoutEarly")
-            .font(.system(size: 15 * timerScale, weight: .semibold))
+            .font(.system(size: 17 * timerScale, weight: .semibold))
             .lineLimit(1).minimumScaleFactor(0.7)
             .buttonStyle(.bordered)
             .controlSize(.large)
