@@ -39,3 +39,9 @@ Query the accessibility button directly when a SwiftUI control contains text wit
 ### Active layout changes
 
 Layout is presentation state keyed by timer type. Keep the workout view model outside the layout branch. Use the actual available geometry after safe-area insets and splits. Test the clock and round button for vertical separation in either orientation rather than fixing the button to a particular side of the clock.
+
+### Comparing the iPad timer with the approved design
+
+Compare both orientations at the same set time and with completed rounds. An empty split history hides the pace comparison and makes the panel look shorter. Measure primary control height relative to the available screen, and check it again with splits open. Stack the two Performance metrics on the right in wide iPad windows. Keep them side by side when the split table needs the vertical space.
+
+Use minute labels only for 60-second EMOM intervals. The main countdown is interval-relative, while the next boundary and total elapsed use set time. On the dark active screen the lighter mode accents support both coloured text and black text on filled controls.

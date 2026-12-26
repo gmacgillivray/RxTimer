@@ -222,6 +222,14 @@ extension WorkoutRepeatUITests {
                     let finish = app.buttons["Finish Workout"]
                     XCTAssertTrue(toggle.isHittable)
                     XCTAssertTrue(finish.isHittable)
+                    XCTAssertGreaterThanOrEqual(finish.frame.height, app.frame.height * 0.09)
+                    XCTAssertGreaterThanOrEqual(toggle.frame.height, 44)
+                    if landscape && performance {
+                        let first = app.staticTexts[mode == "EMOM" ? "SET ELAPSED" : "THIS ROUND"]
+                        let second = app.staticTexts[mode == "EMOM" ? "SET LEFT" : "LAST ROUND"]
+                        XCTAssertGreaterThan(second.frame.minY, first.frame.maxY)
+                        XCTAssertLessThan(second.frame.maxY, finish.frame.minY)
+                    }
                     if mode != "EMOM" {
                         let log = app.buttons["Tap to complete round 1"]
                         XCTAssertTrue(log.isHittable)
