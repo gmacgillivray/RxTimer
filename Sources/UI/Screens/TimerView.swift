@@ -335,9 +335,12 @@ struct TimerView: View {
                     }
                 }
             }
-            .contentShape(Rectangle())
-            .onTapGesture {
-                if viewModel.state == .running { viewModel.pauseTapped() }
+            .overlay {
+                if viewModel.state == .running {
+                    Color.clear.contentShape(Rectangle())
+                        .onTapGesture(perform: viewModel.pauseTapped)
+                        .accessibilityHidden(true)
+                }
             }
             workoutActions
         }
@@ -360,14 +363,20 @@ struct TimerView: View {
         .accessibilityLabel("Tap to complete round \(viewModel.roundCount + 1)")
     }
 
+    // The engine also pauses during the five-second finish window. Only Undo applies then.
+    private var canResumeClock: Bool {
+        viewModel.state == .paused && viewModel.manualTransition?.endsWorkout != true
+    }
+
     private var workoutHeader: some View {
         HStack(spacing: 10) {
             Label(viewModel.timerTypeDisplayName.uppercased(), systemImage: "timer")
                 .foregroundColor(accentColorForTimerType)
-            if viewModel.state == .running {
-                Button("Tap to pause", action: viewModel.pauseTapped)
+            if viewModel.state == .running || canResumeClock {
+                Button(canResumeClock ? "Tap to resume" : "Tap to pause",
+                       action: canResumeClock ? viewModel.resumeTapped : viewModel.pauseTapped)
                     .font(.system(size: 13 * timerScale, weight: .medium)).foregroundColor(.white.opacity(0.8)).frame(minHeight: 44)
-                    .accessibilityLabel("Pause workout")
+                    .accessibilityLabel(canResumeClock ? "Tap to resume" : "Pause workout")
             }
             Spacer()
             if isLandscape && !performance {
@@ -436,8 +445,21 @@ struct TimerView: View {
                     Text(displayTime)
                         .font(.system(size: digits, weight: .bold, design: .rounded))
                         .monospacedDigit()
-                        .foregroundColor(viewModel.state == .paused ? .yellow : .white)
+                        .foregroundColor(.white.opacity(canResumeClock ? 0.45 : 1))
                         .frame(maxWidth: .infinity)
+                        .overlay {
+                            if canResumeClock {
+                                let side = max(44, digits * 0.58)
+                                Image(systemName: "play.fill")
+                                    .font(.system(size: side * 0.43, weight: .bold))
+                                    .foregroundColor(.white)
+                                    .offset(x: side * 0.035)
+                                    .frame(width: side, height: side)
+                                    .background(.black.opacity(0.68), in: Circle())
+                                    .overlay(Circle().strokeBorder(.white.opacity(0.45), lineWidth: 2))
+                                    .accessibilityHidden(true)
+                            }
+                        }
                         .accessibilityLabel((viewModel.timerType == .forTime ? "Elapsed Time: " : displayReference + ": ") + displayTime)
                     if !ring, let fraction = viewModel.progress {
                         ProgressView(value: fraction).tint(accentColorForTimerType)
@@ -450,6 +472,15 @@ struct TimerView: View {
             }
             .lineLimit(1).minimumScaleFactor(0.35)
             .frame(width: size.width, height: size.height)
+            .overlay {
+                if canResumeClock {
+                    Button(action: viewModel.resumeTapped) {
+                        Color.clear.contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Resume from clock")
+                }
+            }
         }
     }
 

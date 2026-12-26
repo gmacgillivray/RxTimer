@@ -45,3 +45,7 @@ Layout is presentation state keyed by timer type. Keep the workout view model ou
 Compare both orientations at the same set time and with completed rounds. An empty split history hides the pace comparison and makes the panel look shorter. Measure primary control height relative to the available screen, and check it again with splits open. Stack the two Performance metrics on the right in wide iPad windows. Keep them side by side when the split table needs the vertical space.
 
 Use minute labels only for 60-second EMOM intervals. The main countdown is interval-relative, while the next boundary and total elapsed use set time. On the dark active screen the lighter mode accents support both coloured text and black text on filled controls.
+
+### Paused clock and pending finish
+
+TimerEngine uses the paused state for both a user pause and a provisional workout finish. Offer the clock play target and header resume action only during a user pause. Leave the finish reading bright with Undo as its recovery action. Keep the play icon centred on the digits so it covers the separator without hiding the numbers.

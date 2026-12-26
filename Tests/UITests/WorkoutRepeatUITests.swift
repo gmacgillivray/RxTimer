@@ -154,6 +154,8 @@ final class WorkoutRepeatUITests: XCTestCase {
         XCTAssertTrue(finish.waitForExistence(timeout: 5))
         finish.tap()
         XCTAssertTrue(app.buttons["Undo finish"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["Resume from clock"].exists)
+        XCTAssertFalse(app.buttons["Tap to resume"].exists)
         XCTAssertTrue(app.buttons["Repeat this workout"].waitForExistence(timeout: 9))
     }
 }
@@ -252,5 +254,32 @@ extension WorkoutRepeatUITests {
             finishAndReturnHome(in: app)
             XCUIDevice.shared.orientation = .portrait
         }
+    }
+}
+
+extension WorkoutRepeatUITests {
+    func testPausedClockResumesInBothLayouts() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-LastUsedConfig.FT", "default"]
+        XCUIDevice.shared.orientation = .portrait
+        defer { XCUIDevice.shared.orientation = .portrait }
+        app.launch()
+        startForTime(in: app)
+        for wide in [false, true] {
+            if wide { XCUIDevice.shared.orientation = .landscapeLeft }
+            for _ in 0..<2 {
+                let performance = app.buttons["Switch to Clock"].exists
+                app.buttons["Pause workout"].tap()
+                let play = app.buttons["Resume from clock"]
+                XCTAssertTrue(play.waitForExistence(timeout: 3))
+                XCTAssertTrue(app.buttons["Resume workout"].isHittable)
+                XCTAssertTrue(app.buttons["Tap to resume"].isHittable)
+                attachScreenshot((wide ? "Landscape" : "Portrait") + (performance ? " Performance" : " Clock"))
+                play.tap()
+                XCTAssertTrue(app.buttons["Pause workout"].waitForExistence(timeout: 3))
+                app.buttons[performance ? "Switch to Clock" : "Switch to Performance"].tap()
+            }
+        }
+        endWorkout(in: app)
     }
 }
