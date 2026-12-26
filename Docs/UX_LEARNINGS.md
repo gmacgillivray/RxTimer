@@ -49,3 +49,9 @@ Use minute labels only for 60-second EMOM intervals. The main countdown is inter
 ### Paused clock and pending finish
 
 TimerEngine uses the paused state for both a user pause and a provisional workout finish. Offer the clock play target and header resume action only during a user pause. Leave the finish reading bright with Undo as its recovery action. Keep the play icon centred on the digits so it covers the separator without hiding the numbers.
+
+### Screen space and expected usage
+
+Before reserving space for a persistent control, estimate how often athletes will use that specific control in that state. Compare its footprint in portrait and landscape with what it displaces, especially clock legibility and access to primary actions. Consider urgency, discoverability, accessibility and the cost of a missed or accidental tap. Record assumptions separately from measured usage. For low-value controls, evaluate a contextual action or secondary menu.
+
+On the paused screen, Resume and Restart together occupy about two thirds of the action row. Resuming is common, but the dedicated Resume button adds little when the clock and header already resume the workout. Restart is expected to be infrequent and carries a risk of losing progress. Treat these as design estimates. Reconsider both buttons before allocating them equal space with End Workout. Preserve an accessible resume action and confirmation for restart.
