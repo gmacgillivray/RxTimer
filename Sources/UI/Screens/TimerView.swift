@@ -6,7 +6,6 @@ struct TimerView: View {
 
     @Environment(\.horizontalSizeClass) var horizontalSizeClass
     @Environment(\.verticalSizeClass) var verticalSizeClass
-    @State private var confirmRestart = false
     @State private var areSplitsExpanded = false
     @State private var performance: Bool
     @State private var canvas = CGSize.zero
@@ -92,14 +91,6 @@ struct TimerView: View {
                 }
             }
         }
-        .alert("Restart workout?", isPresented: $confirmRestart) {
-            Button("Cancel", role: .cancel) {}
-            Button("Restart", role: .destructive) {
-                areSplitsExpanded = false
-                viewModel.resetTapped()
-                viewModel.startTapped()
-            }
-        } message: { Text("This discards the current workout and all logged rounds.") }
         .navigationTitle(viewModel.timerTypeDisplayName)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(viewModel.state != .idle)
@@ -595,19 +586,20 @@ struct TimerView: View {
         if viewModel.manualTransition?.endsWorkout == true {
             finishRecovery
         } else if viewModel.state == .paused {
-            if viewModel.roundCount > 0 && viewModel.timerType != .emom {
-                Button("Undo Last Round", action: viewModel.undoLastRound)
-                    .frame(minHeight: 44).tint(accentColorForTimerType)
-            }
-            HStack {
-                action("Resume", color: accentColorForTimerType, ink: .black, perform: viewModel.resumeTapped)
-                    .accessibilityLabel("Resume workout")
-                action("End Workout", color: .red.opacity(0.22), ink: .red) {
+            HStack(spacing: 12 * timerScale) {
+                if viewModel.roundCount > 0 && viewModel.timerType != .emom {
+                    Button("Undo Last Round", action: viewModel.undoLastRound)
+                        .tint(accentColorForTimerType)
+                }
+                Button("End Workout", role: .destructive) {
                     viewModel.requestManualFinish(endEntireWorkout: true)
                 }
                 .accessibilityIdentifier("endWorkoutEarly")
-                action("Restart") { confirmRestart = true }
             }
+            .font(.system(size: 15 * timerScale, weight: .semibold))
+            .lineLimit(1).minimumScaleFactor(0.7)
+            .buttonStyle(.bordered)
+            .controlSize(.large)
         } else if viewModel.state == .running {
             if viewModel.manualTransition != nil { finishRecovery }
             if showUndoToast { undoToastContent }
