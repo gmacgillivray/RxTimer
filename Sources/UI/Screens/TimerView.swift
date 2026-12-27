@@ -63,8 +63,9 @@ struct TimerView: View {
             }
             .drawingGroup() // Flatten gradient layers to optimize rendering
 
-            // Show rest screen, countdown, or main timer
-            if viewModel.state == .resting {
+            if let sets = viewModel.pendingFinishSets {
+                pendingFinishView(sets)
+            } else if viewModel.state == .resting {
                 restPeriodView
             } else if viewModel.state == .countdown || viewModel.state == .countdownPaused {
                 countdownView
@@ -254,17 +255,61 @@ struct TimerView: View {
     }
 
     // MARK: - Rest Period View
+    private var transitionHeader: some View {
+        HStack {
+            Label(viewModel.timerTypeDisplayName.uppercased(), systemImage: "timer")
+                .foregroundColor(accentColorForTimerType)
+            Spacer()
+            Text("SET \(viewModel.currentSet) / \(viewModel.numSets)")
+        }
+        .font(.system(size: 17 * timerScale, weight: .bold))
+        .lineLimit(1).minimumScaleFactor(0.65)
+    }
+
+    private func pendingFinishView(_ sets: [SetDuration]) -> some View {
+        let total = sets.reduce(0) { $0 + $1.workingTime }
+        let recent = sets.suffix(3).map { "S\($0.setNumber) " + TimeFormatter.format($0.workingTime) }
+        return VStack(spacing: 8) {
+            transitionHeader
+            GeometryReader { proxy in
+                let size = proxy.size
+                let scale = min(timerScale, size.height / 210)
+                VStack(spacing: min(size.height * 0.04, 14 * scale)) {
+                    Text("WORKOUT FINISHED")
+                        .font(.system(size: 16 * scale, weight: .semibold))
+                        .tracking(1.4 * scale)
+                        .foregroundColor(.white.opacity(0.78))
+                        .accessibilityAddTraits(.isHeader)
+                    Text(TimeFormatter.format(total))
+                        .font(.system(size: min(size.width * 0.235, size.height * 0.46),
+                                      weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .accessibilityLabel("Total work: " + TimeFormatter.formatForVoiceOver(total))
+                    Text(viewModel.numSets == 1 ? "Total work" : "Total work · \(viewModel.currentSet) of \(viewModel.numSets) sets")
+                        .font(.system(size: 24 * scale, weight: .bold))
+                        .foregroundColor(accentColorForTimerType)
+                    if sets.count > 1 {
+                        Text(recent.joined(separator: "  ·  "))
+                            .font(.system(size: 18 * scale, weight: .semibold))
+                            .foregroundColor(.white.opacity(0.83)).monospacedDigit()
+                    }
+                }
+                .lineLimit(1).minimumScaleFactor(0.42)
+                .frame(width: size.width, height: size.height)
+            }
+            // The engine freezes the workout clock here, so refresh only the Undo countdown.
+            TimelineView(.periodic(from: .now, by: 0.2)) { _ in
+                transitionUndo
+            }
+        }
+        .padding(.horizontal, horizontalSizeClass == .regular ? 28 * timerScale : 12)
+        .padding(.top, 14 * timerScale)
+        .padding(.bottom, 24 * timerScale)
+    }
+
     private var restPeriodView: some View {
         VStack(spacing: 8) {
-            HStack {
-                Label(viewModel.timerTypeDisplayName.uppercased(), systemImage: "timer")
-                    .foregroundColor(accentColorForTimerType)
-                Spacer()
-                Text("SET \(viewModel.currentSet) / \(viewModel.numSets)")
-            }
-            .font(.system(size: 17 * timerScale, weight: .bold))
-            .lineLimit(1).minimumScaleFactor(0.65)
-
+            transitionHeader
             GeometryReader { proxy in
                 let size = proxy.size
                 let scale = min(timerScale, size.height / 245)
@@ -299,7 +344,7 @@ struct TimerView: View {
 
             HStack(spacing: 12 * timerScale) {
                 if viewModel.manualTransition != nil {
-                    restUndo
+                    transitionUndo
                 }
                 action("Skip Rest", color: accentColorForTimerType, ink: .black, perform: viewModel.skipRest)
                     .accessibilityLabel("Skip Rest and Start Next Set")
@@ -310,7 +355,7 @@ struct TimerView: View {
         .padding(.bottom, viewModel.timerType == .emom ? 24 * timerScale : 8)
     }
 
-    private var restUndo: some View {
+    private var transitionUndo: some View {
         Button(action: viewModel.undoManualFinish) {
             Label("Undo · \(viewModel.undoSeconds)s", systemImage: "arrow.uturn.backward")
                 .font(actionFont).monospacedDigit().lineLimit(1).minimumScaleFactor(0.55)
@@ -473,7 +518,7 @@ struct TimerView: View {
                     Text(styledReference)
                         .font(.system(size: min(17 * timerScale, max(12, digits * 0.16)), weight: .semibold))
                         .foregroundColor(.white.opacity(0.78))
-                    Text(displayTime)
+                    Text(viewModel.timeText)
                         .font(.system(size: digits, weight: .bold, design: .rounded))
                         .monospacedDigit()
                         .foregroundColor(.white.opacity(canResumeClock ? 0.45 : 1))
@@ -491,7 +536,7 @@ struct TimerView: View {
                                     .accessibilityHidden(true)
                             }
                         }
-                        .accessibilityLabel((viewModel.timerType == .forTime ? "Elapsed Time: " : displayReference + ": ") + displayTime)
+                        .accessibilityLabel((viewModel.timerType == .forTime ? "Elapsed Time: " : displayReference + ": ") + viewModel.timeText)
                     if !ring, let fraction = viewModel.progress {
                         ProgressView(value: fraction).tint(accentColorForTimerType)
                             .scaleEffect(x: 1, y: timerScale)
@@ -579,15 +624,7 @@ struct TimerView: View {
         }
     }
 
-    private var displayTime: String {
-        if let transition = viewModel.manualTransition, transition.endsWorkout {
-            return TimeFormatter.format(transition.elapsed)
-        }
-        return viewModel.timeText
-    }
-
     private var displayReference: String {
-        if viewModel.manualTransition?.endsWorkout == true { return "SET ELAPSED" }
         return (viewModel.state == .paused ? "PAUSED · " : "") + clockReference.uppercased()
     }
 
@@ -602,9 +639,9 @@ struct TimerView: View {
 
     private var finishRecovery: some View {
         TimelineView(.periodic(from: .now, by: 0.2)) { _ in
-            if let transition = viewModel.manualTransition, viewModel.undoSeconds > 0 {
+            if viewModel.manualTransition != nil, viewModel.undoSeconds > 0 {
                 HStack {
-                    Text(transition.endsWorkout ? "Workout finished" : "Set finished")
+                    Text("Set finished")
                         .font(.headline)
                     Spacer()
                     Button {
@@ -623,9 +660,7 @@ struct TimerView: View {
     }
 
     @ViewBuilder private var workoutActions: some View {
-        if viewModel.manualTransition?.endsWorkout == true {
-            finishRecovery
-        } else if viewModel.state == .paused {
+        if viewModel.state == .paused {
             Button(role: .destructive) {
                 viewModel.requestManualFinish(endEntireWorkout: true)
             } label: {

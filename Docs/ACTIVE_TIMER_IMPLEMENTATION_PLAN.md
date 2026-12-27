@@ -28,7 +28,7 @@ This plan covers the active timer, transitions, recovery, and the result data th
 | Finish Set | Freeze the set at the tap and begin configured rest immediately. Offer Undo for five seconds. | Show rest remaining, previous set duration and outcome, next set number and Skip Rest. Advance automatically at the deadline. |
 | Natural AMRAP or EMOM end, or cap reached | Use the exact scheduled boundary. | Retain existing automatic progression and cap outcome policy. No manual Undo prompt. |
 | Skip Rest | Record actual rest and start the next set immediately. | Reset set-local metrics. Preserve completed sets and workout identity. |
-| Finish Workout | Freeze at the tap. Show the time, a visible five-second countdown and Undo. | Commit once on expiry. Present the existing summary and retain Done and Repeat. |
+| Finish Workout | Freeze at the tap. Show total work excluding rest, recent set times and a full-width Undo button with a five-second countdown. | Commit once on expiry. Present the existing summary and retain Done and Repeat. |
 | End Workout while paused | End the whole session early, including when sets remain. | Allow five-second Undo back to paused state. Exclude paused time. |
 | Undo manual finish | Restore the prior set, splits, counters and clock anchors. Remove provisional rest and pending result. | For a running set, include the intervening seconds as work. Reconcile any natural boundary crossed while waiting. |
 
