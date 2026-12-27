@@ -77,6 +77,7 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
     private let stateManager: WorkoutStateManager
     private let persistence: PersistenceController
     private let onWorkoutStarted: ((TimerConfiguration) -> Void)?
+    var workoutID: UUID { workoutState.id }
     private var workoutState: WorkoutState
     private var cancellables = Set<AnyCancellable>()
 

@@ -7,6 +7,7 @@ final class SettingsManager: ObservableObject {
     private let defaults: UserDefaults
 
     private enum Keys {
+        static let activeLayout = "com.rxtimer.settings.activeLayout"
         static let audioEnabled = "com.rxtimer.settings.audioEnabled"
         static let hapticsEnabled = "com.rxtimer.settings.hapticsEnabled"
         static let countdownSoundsEnabled = "com.rxtimer.settings.countdownSoundsEnabled"
@@ -45,11 +46,15 @@ final class SettingsManager: ObservableObject {
 }
 
 extension SettingsManager {
-    func usesPerformance(for type: TimerType) -> Bool {
-        defaults.object(forKey: "com.rxtimer.performance.\(type.rawValue)") as? Bool ?? (type != .emom)
+    func usesPerformance(restoring workoutID: UUID?) -> Bool {
+        guard let workoutID,
+              let saved = defaults.dictionary(forKey: Keys.activeLayout)?[workoutID.uuidString] as? Bool
+        else { return false }
+        return saved
     }
 
-    func setPerformance(_ enabled: Bool, for type: TimerType) {
-        defaults.set(enabled, forKey: "com.rxtimer.performance.\(type.rawValue)")
+    func setPerformance(_ enabled: Bool, forWorkout workoutID: UUID) {
+        // Only one workout can be recovered. Never carry its override into Repeat.
+        defaults.set([workoutID.uuidString: enabled], forKey: Keys.activeLayout)
     }
 }

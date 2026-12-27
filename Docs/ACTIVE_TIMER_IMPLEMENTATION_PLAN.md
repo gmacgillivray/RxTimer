@@ -8,16 +8,16 @@ This plan covers the active timer, transitions, recovery, and the result data th
 
 | Mode | Initial view and accent | Main clock and progress | Supporting information | Running controls |
 | --- | --- | --- | --- | --- |
-| AMRAP | Performance, orange | Set remaining. Progress is set elapsed divided by set duration. | Rounds logged | Log Round, Finish |
-| For Time with cap | Performance, blue | Set elapsed. Label the cap and use elapsed divided by the cap. | Rounds logged, no target | Log Round, Finish |
-| For Time without cap | Performance, blue | Set elapsed, explicitly uncapped. Omit both ring and bar. | Rounds logged, no target | Log Round, Finish |
+| AMRAP | Clock, orange | Set remaining. Progress is set elapsed divided by set duration. | Rounds logged | Log Round, Finish |
+| For Time with cap | Clock, blue | Set elapsed. Label the cap and use elapsed divided by the cap. | Rounds logged, no target | Log Round, Finish |
+| For Time without cap | Clock, blue | Set elapsed, explicitly uncapped. Omit both ring and bar. | Rounds logged, no target | Log Round, Finish |
 | EMOM | Clock, violet | Current interval remaining. Progress resets at each configured interval boundary. | Current interval out of total | Full-width Finish only |
 
 “Finish” in the table means **Finish Set** on intermediate sets and **Finish Workout** on the last or only set. Neither For Time variant knows a target round count. EMOM advances automatically. Do not add Mark Done, round logging, or round Undo to EMOM. Preserve historical EMOM data.
 
 - **Clock** uses high-contrast monospaced digits, a portrait ring when duration is known, and a centred landscape clock with a thin bar. Centre Rounds Logged in the header in both orientations and layouts. Keep the EMOM interval counter in the landscape Clock header. Use the approved reduced digit size as the visual reference. Keep the uncapped clock centred without an empty progress placeholder.
 - **Performance** adds This Round, Last Round and the latest completed split comparison for AMRAP and For Time. For EMOM show Set Elapsed, Set Remaining and the next boundary in set time. Stack details below the clock in portrait and place them to the right in landscape. Use interval terminology when the configured interval differs from one minute.
-- **Shared controls** keep the mode, set position and layout switch visible. The top-right icon names the destination for VoiceOver, such as “Switch to Clock”. Switch in place while running or paused. Remember the choice across rotation, relaunch and recovery. Preserve timing and round collection in either view. Use equal-width accent and subdued buttons for Log Round and Finish. Keep both stationary during feedback.
+- **Shared controls** keep the mode, set position and layout switch visible. The top-right icon names the destination for VoiceOver, such as “Switch to Clock”. Switch in place while running or paused. Remember the choice for the active workout across rotation, relaunch and recovery. Preserve timing and round collection in either view. Use equal-width accent and subdued buttons for Log Round and Finish. Keep both stationary during feedback.
 - **Tap to pause** applies to the clock and open workout surface. Exclude controls, overlays and their hit areas. Expose the tappable surface as Pause workout to assistive technology without a visible pause hint. Paused state freezes time and identifies Paused. Resume via the play overlay on the clock or the header hint. Keep End Workout as the only paused action below the clock. Round Undo belongs only in the five-second logging toast and disappears on pause. Omit separate Resume and Restart buttons.
 - **Round feedback** lasts five seconds above the controls. Show round number, completed split, comparison with the preceding completed split in this set and Undo. Omit the first delta. Show ties neutrally and express faster or slower in words. A new log replaces the previous toast. Undo restores the current round start and prior split comparison. Never use the newly started round as a comparison operand.
 
@@ -36,7 +36,7 @@ Manual For Time completion is a normal finish. A manually shortened AMRAP or EMO
 
 ### Proposed edge-case policies to confirm before implementation
 
-- Store one view preference per workout type. Both For Time variants share it. An explicit selection overrides the first-use default. The prototype’s individual test selections are not product defaults.
+- Start new workouts and repeats in Clock by default. A switch during a workout belongs to that workout only.
 - If rest is zero or shorter than five seconds, advance on schedule and carry Undo into the next set until its original deadline. Explicit Skip Rest or a new workout action such as logging a round commits the preceding transition. Layout changes and rotation never commit it. Keep only one actionable finish Undo.
 - Derive an early workout result if a timed set was manually shortened, even if later sets finish normally. Preserve per-set detail. Keep legacy outcomes unchanged. Confirm this aggregate rule against product expectations before changing history semantics.
 - At exactly five seconds the finish wins. Resolve a natural deadline that has already passed before accepting a manual tap. Repeated taps must never advance two sets or create two results.
