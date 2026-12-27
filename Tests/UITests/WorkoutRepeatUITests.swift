@@ -189,11 +189,20 @@ extension WorkoutRepeatUITests {
         finish.tap()
         let undo = app.buttons["Undo finish"]
         XCTAssertTrue(undo.waitForExistence(timeout: 3))
+        let skip = app.buttons["Skip Rest and Start Next Set"]
+        XCTAssertTrue(skip.isHittable)
+        XCTAssertEqual(undo.frame.width, skip.frame.width, accuracy: 2)
+        XCTAssertEqual(undo.frame.height, skip.frame.height, accuracy: 2)
         attachScreenshot("EMOM rest and Undo")
         undo.tap()
         XCTAssertTrue(finish.waitForExistence(timeout: 3))
         finish.tap()
-        app.buttons["Skip Rest and Start Next Set"].tap()
+        XCTAssertTrue(undo.waitForExistence(timeout: 3))
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: undo)
+        waitForExpectations(timeout: 8)
+        XCTAssertGreaterThan(skip.frame.width, app.frame.width * 0.8)
+        attachScreenshot("EMOM rest after Undo expires")
+        skip.tap()
         endWorkout(in: app)
         finishAndReturnHome(in: app)
     }
@@ -285,7 +294,9 @@ extension WorkoutRepeatUITests {
                 XCTAssertFalse(app.buttons["Resume workout"].exists)
                 XCTAssertFalse(app.buttons["Resume"].exists)
                 XCTAssertFalse(app.buttons["Restart"].exists)
-                XCTAssertTrue(app.buttons["endWorkoutEarly"].isHittable)
+                let end = app.buttons["endWorkoutEarly"]
+                XCTAssertTrue(end.isHittable)
+                XCTAssertGreaterThanOrEqual(end.frame.height, 72)
                 XCTAssertTrue(app.buttons["Tap to resume"].isHittable)
                 attachScreenshot((wide ? "Landscape" : "Portrait") + (performance ? " Performance" : " Clock"))
                 play.tap()
