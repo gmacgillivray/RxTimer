@@ -259,6 +259,10 @@ extension WorkoutRepeatUITests {
                         XCTAssertLessThan(second.frame.maxY, finish.frame.minY)
                     }
                     if mode != "EMOM" {
+                        let rounds = app.descendants(matching: .any)["roundsLogged"]
+                        XCTAssertTrue(rounds.exists)
+                        XCTAssertEqual(rounds.frame.midX, app.frame.midX, accuracy: 2)
+                        XCTAssertLessThan(rounds.frame.midY, app.frame.height * 0.18)
                         let log = app.buttons["Tap to complete round 1"]
                         XCTAssertTrue(log.isHittable)
                         XCTAssertEqual(log.frame.width, finish.frame.width, accuracy: 2)
