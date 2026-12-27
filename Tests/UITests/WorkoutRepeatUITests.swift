@@ -32,14 +32,14 @@ final class WorkoutRepeatUITests: XCTestCase {
         app.launch()
         startForTime(in: app)
         app.buttons["Pause workout"].tap()
-        XCTAssertTrue(app.buttons["Resume workout"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Resume from clock"].waitForExistence(timeout: 5))
         app.terminate()
         app.launch()
 
         let restore = app.alerts["Resume Workout?"]
         XCTAssertTrue(restore.waitForExistence(timeout: 5))
         restore.buttons["Resume"].tap()
-        let resume = app.buttons["Resume workout"]
+        let resume = app.buttons["Resume from clock"]
         XCTAssertTrue(resume.waitForExistence(timeout: 5))
         resume.tap()
 
@@ -89,6 +89,16 @@ final class WorkoutRepeatUITests: XCTestCase {
         attachScreenshot("Portrait round control")
         XCTAssertFalse(app.progressIndicators["timerProgress"].exists)
         round.tap()
+        XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 3))
+        app.buttons["Pause workout"].tap()
+        let play = app.buttons["Resume from clock"]
+        XCTAssertTrue(play.waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["Undo"].exists)
+        XCTAssertFalse(app.buttons["Undo Last Round"].exists)
+        XCTAssertTrue(app.buttons["endWorkoutEarly"].isHittable)
+        play.tap()
+        XCTAssertTrue(app.buttons["Tap to complete round 2"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["Undo"].exists)
         app.buttons["Tap to complete round 2"].tap()
         XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 3))
         attachScreenshot("Round comparison")
@@ -154,6 +164,8 @@ final class WorkoutRepeatUITests: XCTestCase {
         XCTAssertTrue(finish.waitForExistence(timeout: 5))
         finish.tap()
         XCTAssertTrue(app.buttons["Undo finish"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["Resume from clock"].exists)
+        XCTAssertFalse(app.buttons["Tap to resume"].exists)
         XCTAssertTrue(app.buttons["Repeat this workout"].waitForExistence(timeout: 9))
     }
 }
@@ -245,12 +257,48 @@ extension WorkoutRepeatUITests {
                 }
             }
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.40)).tap()
-            XCTAssertTrue(app.buttons["Resume workout"].waitForExistence(timeout: 4))
+            XCTAssertTrue(app.buttons["Resume from clock"].waitForExistence(timeout: 4))
             attachScreenshot(label + " paused")
-            app.buttons["Resume workout"].tap()
+            app.buttons["Tap to resume"].tap()
             endWorkout(in: app)
             finishAndReturnHome(in: app)
             XCUIDevice.shared.orientation = .portrait
         }
+    }
+}
+
+extension WorkoutRepeatUITests {
+    func testPausedClockResumesInBothLayouts() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-LastUsedConfig.FT", "default"]
+        XCUIDevice.shared.orientation = .portrait
+        defer { XCUIDevice.shared.orientation = .portrait }
+        app.launch()
+        startForTime(in: app)
+        for wide in [false, true] {
+            if wide { XCUIDevice.shared.orientation = .landscapeLeft }
+            for _ in 0..<2 {
+                let performance = app.buttons["Switch to Clock"].exists
+                app.buttons["Pause workout"].tap()
+                let play = app.buttons["Resume from clock"]
+                XCTAssertTrue(play.waitForExistence(timeout: 3))
+                XCTAssertFalse(app.buttons["Resume workout"].exists)
+                XCTAssertFalse(app.buttons["Resume"].exists)
+                XCTAssertFalse(app.buttons["Restart"].exists)
+                XCTAssertTrue(app.buttons["endWorkoutEarly"].isHittable)
+                XCTAssertTrue(app.buttons["Tap to resume"].isHittable)
+                attachScreenshot((wide ? "Landscape" : "Portrait") + (performance ? " Performance" : " Clock"))
+                play.tap()
+                XCTAssertTrue(app.buttons["Pause workout"].waitForExistence(timeout: 3))
+                app.buttons[performance ? "Switch to Clock" : "Switch to Performance"].tap()
+            }
+        }
+        app.buttons["Pause workout"].tap()
+        app.buttons["endWorkoutEarly"].tap()
+        app.buttons["Undo finish"].tap()
+        let resume = app.buttons["Resume from clock"]
+        XCTAssertTrue(resume.waitForExistence(timeout: 3))
+        resume.tap()
+        endWorkout(in: app)
     }
 }

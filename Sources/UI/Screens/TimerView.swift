@@ -6,7 +6,6 @@ struct TimerView: View {
 
     @Environment(\.horizontalSizeClass) var horizontalSizeClass
     @Environment(\.verticalSizeClass) var verticalSizeClass
-    @State private var confirmRestart = false
     @State private var areSplitsExpanded = false
     @State private var performance: Bool
     @State private var canvas = CGSize.zero
@@ -92,14 +91,6 @@ struct TimerView: View {
                 }
             }
         }
-        .alert("Restart workout?", isPresented: $confirmRestart) {
-            Button("Cancel", role: .cancel) {}
-            Button("Restart", role: .destructive) {
-                areSplitsExpanded = false
-                viewModel.resetTapped()
-                viewModel.startTapped()
-            }
-        } message: { Text("This discards the current workout and all logged rounds.") }
         .navigationTitle(viewModel.timerTypeDisplayName)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(viewModel.state != .idle)
@@ -335,9 +326,12 @@ struct TimerView: View {
                     }
                 }
             }
-            .contentShape(Rectangle())
-            .onTapGesture {
-                if viewModel.state == .running { viewModel.pauseTapped() }
+            .overlay {
+                if viewModel.state == .running {
+                    Color.clear.contentShape(Rectangle())
+                        .onTapGesture(perform: viewModel.pauseTapped)
+                        .accessibilityHidden(true)
+                }
             }
             workoutActions
         }
@@ -360,14 +354,20 @@ struct TimerView: View {
         .accessibilityLabel("Tap to complete round \(viewModel.roundCount + 1)")
     }
 
+    // The engine also pauses during the five-second finish window. Only Undo applies then.
+    private var canResumeClock: Bool {
+        viewModel.state == .paused && viewModel.manualTransition?.endsWorkout != true
+    }
+
     private var workoutHeader: some View {
         HStack(spacing: 10) {
             Label(viewModel.timerTypeDisplayName.uppercased(), systemImage: "timer")
                 .foregroundColor(accentColorForTimerType)
-            if viewModel.state == .running {
-                Button("Tap to pause", action: viewModel.pauseTapped)
+            if viewModel.state == .running || canResumeClock {
+                Button(canResumeClock ? "Tap to resume" : "Tap to pause",
+                       action: canResumeClock ? viewModel.resumeTapped : viewModel.pauseTapped)
                     .font(.system(size: 13 * timerScale, weight: .medium)).foregroundColor(.white.opacity(0.8)).frame(minHeight: 44)
-                    .accessibilityLabel("Pause workout")
+                    .accessibilityLabel(canResumeClock ? "Tap to resume" : "Pause workout")
             }
             Spacer()
             if isLandscape && !performance {
@@ -436,8 +436,21 @@ struct TimerView: View {
                     Text(displayTime)
                         .font(.system(size: digits, weight: .bold, design: .rounded))
                         .monospacedDigit()
-                        .foregroundColor(viewModel.state == .paused ? .yellow : .white)
+                        .foregroundColor(.white.opacity(canResumeClock ? 0.45 : 1))
                         .frame(maxWidth: .infinity)
+                        .overlay {
+                            if canResumeClock {
+                                let side = max(44, digits * 0.58)
+                                Image(systemName: "play.fill")
+                                    .font(.system(size: side * 0.43, weight: .bold))
+                                    .foregroundColor(.white)
+                                    .offset(x: side * 0.035)
+                                    .frame(width: side, height: side)
+                                    .background(.black.opacity(0.68), in: Circle())
+                                    .overlay(Circle().strokeBorder(.white.opacity(0.45), lineWidth: 2))
+                                    .accessibilityHidden(true)
+                            }
+                        }
                         .accessibilityLabel((viewModel.timerType == .forTime ? "Elapsed Time: " : displayReference + ": ") + displayTime)
                     if !ring, let fraction = viewModel.progress {
                         ProgressView(value: fraction).tint(accentColorForTimerType)
@@ -450,6 +463,15 @@ struct TimerView: View {
             }
             .lineLimit(1).minimumScaleFactor(0.35)
             .frame(width: size.width, height: size.height)
+            .overlay {
+                if canResumeClock {
+                    Button(action: viewModel.resumeTapped) {
+                        Color.clear.contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Resume from clock")
+                }
+            }
         }
     }
 
@@ -564,19 +586,18 @@ struct TimerView: View {
         if viewModel.manualTransition?.endsWorkout == true {
             finishRecovery
         } else if viewModel.state == .paused {
-            if viewModel.roundCount > 0 && viewModel.timerType != .emom {
-                Button("Undo Last Round", action: viewModel.undoLastRound)
-                    .frame(minHeight: 44).tint(accentColorForTimerType)
+            Button(role: .destructive) {
+                viewModel.requestManualFinish(endEntireWorkout: true)
+            } label: {
+                Text("End Workout")
+                    .padding(.horizontal, 4 * timerScale)
+                    .padding(.vertical, 2 * timerScale)
             }
-            HStack {
-                action("Resume", color: accentColorForTimerType, ink: .black, perform: viewModel.resumeTapped)
-                    .accessibilityLabel("Resume workout")
-                action("End Workout", color: .red.opacity(0.22), ink: .red) {
-                    viewModel.requestManualFinish(endEntireWorkout: true)
-                }
-                .accessibilityIdentifier("endWorkoutEarly")
-                action("Restart") { confirmRestart = true }
-            }
+            .accessibilityIdentifier("endWorkoutEarly")
+            .font(.system(size: 17 * timerScale, weight: .semibold))
+            .lineLimit(1).minimumScaleFactor(0.7)
+            .buttonStyle(.bordered)
+            .controlSize(.large)
         } else if viewModel.state == .running {
             if viewModel.manualTransition != nil { finishRecovery }
             if showUndoToast { undoToastContent }

@@ -45,3 +45,13 @@ Layout is presentation state keyed by timer type. Keep the workout view model ou
 Compare both orientations at the same set time and with completed rounds. An empty split history hides the pace comparison and makes the panel look shorter. Measure primary control height relative to the available screen, and check it again with splits open. Stack the two Performance metrics on the right in wide iPad windows. Keep them side by side when the split table needs the vertical space.
 
 Use minute labels only for 60-second EMOM intervals. The main countdown is interval-relative, while the next boundary and total elapsed use set time. On the dark active screen the lighter mode accents support both coloured text and black text on filled controls.
+
+### Paused clock and pending finish
+
+TimerEngine uses the paused state for both a user pause and a provisional workout finish. Offer the clock play target and header resume action only during a user pause. Leave the finish reading bright with Undo as its recovery action. Keep the play icon centred on the digits so it covers the separator without hiding the numbers.
+
+### Screen space and expected usage
+
+Before reserving space for a persistent control, estimate how often athletes will use that specific control in that state. Compare its footprint in portrait and landscape with what it displaces, especially clock legibility and access to primary actions. Consider urgency, discoverability, accessibility and the cost of a missed or accidental tap. Record assumptions separately from measured usage. For low-value controls, evaluate a contextual action or secondary menu.
+
+The previous paused screen devoted two thirds of the action row to Resume and Restart. Resuming is common, but the clock and header already offer an accessible resume action. Restart was expected to be infrequent and risks losing progress. These are design estimates. Keep only a compact End Workout button below the paused clock. Round Undo belongs exclusively in the five-second round log toast. Dismiss it on pause and do not revive it on resume. Finish Undo has its own independent deadline. Do not expand the destructive action to fill the vacated space.
