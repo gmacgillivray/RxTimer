@@ -295,7 +295,11 @@ extension WorkoutRepeatUITests {
             if wide { XCUIDevice.shared.orientation = .landscapeLeft }
             for _ in 0..<2 {
                 let performance = app.buttons["Switch to Clock"].exists
-                app.buttons["Pause workout"].tap()
+                let pause = app.buttons["Pause workout"]
+                XCTAssertTrue(pause.isHittable)
+                XCTAssertGreaterThan(pause.frame.width, app.frame.width * 0.75)
+                attachScreenshot((wide ? "Landscape" : "Portrait") + (performance ? " Performance running" : " Clock running"))
+                pause.tap()
                 let play = app.buttons["Resume from clock"]
                 XCTAssertTrue(play.waitForExistence(timeout: 3))
                 XCTAssertFalse(app.buttons["Resume workout"].exists)

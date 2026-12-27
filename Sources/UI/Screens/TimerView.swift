@@ -413,9 +413,11 @@ struct TimerView: View {
             }
             .overlay {
                 if viewModel.state == .running {
-                    Color.clear.contentShape(Rectangle())
-                        .onTapGesture(perform: viewModel.pauseTapped)
-                        .accessibilityHidden(true)
+                    Button(action: viewModel.pauseTapped) {
+                        Color.clear.contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Pause workout")
                 }
             }
             workoutActions
@@ -448,11 +450,9 @@ struct TimerView: View {
         HStack(spacing: 10) {
             Label(viewModel.timerTypeDisplayName.uppercased(), systemImage: "timer")
                 .foregroundColor(accentColorForTimerType)
-            if viewModel.state == .running || canResumeClock {
-                Button(canResumeClock ? "Tap to resume" : "Tap to pause",
-                       action: canResumeClock ? viewModel.resumeTapped : viewModel.pauseTapped)
+            if canResumeClock {
+                Button("Tap to resume", action: viewModel.resumeTapped)
                     .font(.system(size: 13 * timerScale, weight: .medium)).foregroundColor(.white.opacity(0.8)).frame(minHeight: 44)
-                    .accessibilityLabel(canResumeClock ? "Tap to resume" : "Pause workout")
             }
             Spacer()
             if isLandscape && !performance {
