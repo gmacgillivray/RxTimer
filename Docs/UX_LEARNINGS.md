@@ -55,3 +55,7 @@ TimerEngine uses the paused state for both a user pause and a provisional workou
 Before reserving space for a persistent control, estimate how often athletes will use that specific control in that state. Compare its footprint in portrait and landscape with what it displaces, especially clock legibility and access to primary actions. Consider urgency, discoverability, accessibility and the cost of a missed or accidental tap. Record assumptions separately from measured usage. For low-value controls, evaluate a contextual action or secondary menu.
 
 The previous paused screen devoted two thirds of the action row to Resume and Restart. Resuming is common, but the clock and header already offer an accessible resume action. Restart was expected to be infrequent and risks losing progress. These are design estimates. Keep only a compact End Workout button below the paused clock. Round Undo belongs exclusively in the five-second round log toast. Dismiss it on pause and do not revive it on resume. Finish Undo has its own independent deadline. Do not expand the destructive action to fill the vacated space.
+
+### Between-set rest
+
+Group the rest countdown, remaining-rest bar, next set and previous work duration together. Keep the previous set outcome explicit for shortened timed sets. During the reversible window, Undo and Skip Rest share the action row equally. Undo shows seconds until the finish becomes final. Skip Rest expands when Undo expires. Check that the two progress indicators use their own deadlines and that the clock and actions fit with splits open.

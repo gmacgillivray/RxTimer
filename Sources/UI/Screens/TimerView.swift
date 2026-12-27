@@ -255,40 +255,80 @@ struct TimerView: View {
 
     // MARK: - Rest Period View
     private var restPeriodView: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 8) {
             HStack {
                 Label(viewModel.timerTypeDisplayName.uppercased(), systemImage: "timer")
                     .foregroundColor(accentColorForTimerType)
                 Spacer()
                 Text("SET \(viewModel.currentSet) / \(viewModel.numSets)")
             }
-            .font(.headline)
-            Text("REST REMAINING").font(.headline).foregroundColor(.secondary)
-            GeometryReader { geo in
-                Text(viewModel.restTimeText)
-                    .font(.system(size: min(geo.size.width * 0.29, geo.size.height * 0.8), weight: .bold, design: .rounded))
-                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.3)
-                    .frame(width: geo.size.width, height: geo.size.height)
-                    .accessibilityLabel("Rest Time Remaining: \(viewModel.restTimeText)")
+            .font(.system(size: 17 * timerScale, weight: .bold))
+            .lineLimit(1).minimumScaleFactor(0.65)
+
+            GeometryReader { proxy in
+                let size = proxy.size
+                let scale = min(timerScale, size.height / 245)
+                let digits = min(size.width * (isLandscape ? 0.25 : 0.33), size.height * 0.49)
+                VStack(spacing: min(size.height * 0.035, 14 * scale)) {
+                    Text("REST REMAINING")
+                        .font(.system(size: 16 * scale, weight: .semibold))
+                        .tracking(1.4 * scale)
+                        .foregroundColor(.white.opacity(0.78))
+                    Text(viewModel.restTimeText)
+                        .font(.system(size: digits, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .accessibilityLabel("Rest Time Remaining: \(viewModel.restTimeText)")
+                    ProgressView(value: viewModel.restProgress)
+                        .tint(accentColorForTimerType)
+                        .scaleEffect(x: 1, y: 1.5 * scale)
+                        .frame(width: size.width * 0.87)
+                        .accessibilityLabel("Rest remaining")
+                    Text("Up next · Set \(viewModel.currentSet + 1) of \(viewModel.numSets)")
+                        .font(.system(size: 24 * scale, weight: .bold))
+                        .foregroundColor(accentColorForTimerType)
+                    if let previous = viewModel.getSetDurations().last {
+                        let outcome = previous.endedEarly == true ? "ended early" : "complete"
+                        Text("Set \(previous.setNumber) \(outcome) · \(TimeFormatter.format(previous.workingTime))")
+                            .font(.system(size: 18 * scale, weight: .semibold))
+                            .foregroundColor(.white.opacity(0.83)).monospacedDigit()
+                    }
+                }
+                .lineLimit(1).minimumScaleFactor(0.5)
+                .frame(width: size.width, height: size.height)
             }
-            ProgressView(value: viewModel.restProgress)
-                .tint(accentColorForTimerType)
-                .accessibilityLabel("Rest remaining")
-            Text("Up next · Set \(viewModel.currentSet + 1) of \(viewModel.numSets)")
-                .font(.title2.bold()).foregroundColor(accentColorForTimerType)
-            if let previous = viewModel.getSetDurations().last {
-                let outcome = previous.endedEarly == true ? "ended early" : "complete"
-                Text("Set \(previous.setNumber) \(outcome) · \(TimeFormatter.format(previous.workingTime))")
-                    .foregroundColor(.secondary).monospacedDigit()
-            }
-            HStack(spacing: 12) {
-                finishRecovery
+
+            HStack(spacing: 12 * timerScale) {
+                if viewModel.manualTransition != nil {
+                    restUndo
+                }
                 action("Skip Rest", color: accentColorForTimerType, ink: .black, perform: viewModel.skipRest)
                     .accessibilityLabel("Skip Rest and Start Next Set")
             }
         }
-        .padding(.horizontal, horizontalSizeClass == .regular ? 32 : 12)
-        .padding(.vertical, 10)
+        .padding(.horizontal, horizontalSizeClass == .regular ? 28 * timerScale : 12)
+        .padding(.top, 14 * timerScale)
+        .padding(.bottom, viewModel.timerType == .emom ? 24 * timerScale : 8)
+    }
+
+    private var restUndo: some View {
+        Button(action: viewModel.undoManualFinish) {
+            Label("Undo · \(viewModel.undoSeconds)s", systemImage: "arrow.uturn.backward")
+                .font(actionFont).monospacedDigit().lineLimit(1).minimumScaleFactor(0.55)
+                .frame(maxWidth: .infinity, minHeight: actionHeight)
+                .foregroundColor(.black)
+                .background(Color(white: 0.95))
+                .overlay(alignment: .bottomLeading) {
+                    GeometryReader { proxy in
+                        accentColorForTimerType
+                            .frame(width: proxy.size.width * CGFloat(viewModel.undoSeconds) / 5)
+                    }
+                    .frame(height: actionHeight * 0.08)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 15 * timerScale))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Undo finish")
+        .accessibilityValue("\(viewModel.undoSeconds) seconds remaining")
     }
 
     // MARK: - Main Timer View
@@ -590,11 +630,11 @@ struct TimerView: View {
                 viewModel.requestManualFinish(endEntireWorkout: true)
             } label: {
                 Text("End Workout")
-                    .padding(.horizontal, 4 * timerScale)
-                    .padding(.vertical, 2 * timerScale)
+                    .padding(.horizontal, 9 * timerScale)
+                    .padding(.vertical, 5 * timerScale)
             }
             .accessibilityIdentifier("endWorkoutEarly")
-            .font(.system(size: 17 * timerScale, weight: .semibold))
+            .font(.system(size: 20 * timerScale, weight: .semibold))
             .lineLimit(1).minimumScaleFactor(0.7)
             .buttonStyle(.bordered)
             .controlSize(.large)
