@@ -19,6 +19,30 @@ final class AudioCoordinatorTests: XCTestCase {
         super.tearDown()
     }
 
+    func testSlowPlayerCreationDoesNotBlockWorkoutAndStillCleansUp() {
+        let release = DispatchSemaphore(value: 0)
+        let finished = expectation(description: "Failed completion cue releases the session")
+        let service = AudioService { cue in
+            XCTAssertEqual(cue, .complete)
+            XCTAssertFalse(Thread.isMainThread)
+            XCTAssertEqual(release.wait(timeout: .now() + 3), .success)
+            return nil
+        }
+
+        service.play(.complete) { finished.fulfill() }
+        // Only the caller can unblock the fake player after play returns.
+        release.signal()
+        wait(for: [finished], timeout: 5)
+    }
+
+    func testBundledCompletionCueCallsBack() {
+        let finished = expectation(description: "Completion cue releases the session")
+        let service = AudioService()
+        service.play(.complete) { finished.fulfill() }
+        wait(for: [finished], timeout: 5)
+        withExtendedLifetime(service) {}
+    }
+
     // MARK: - Configuration
 
     func testConfigureSetsTimerType() {

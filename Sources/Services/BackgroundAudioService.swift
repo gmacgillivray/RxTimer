@@ -7,11 +7,15 @@ final class BackgroundAudioService {
 
     private var sessionNeeded = false
     private var sessionActive = false
-    private let audioSession = AVAudioSession.sharedInstance()
+    private lazy var audioSession = AVAudioSession.sharedInstance()
 
     private init() {}
 
     func start() {
+        WorkoutAudio.queue.async { self.activate() }
+    }
+
+    private func activate() {
         do {
             try audioSession.setCategory(.playback, mode: .default, options: [.mixWithOthers])
             try audioSession.setActive(true)
@@ -24,11 +28,18 @@ final class BackgroundAudioService {
     }
 
     func stop(keepingSessionActive: Bool = false) {
-        sessionNeeded = false
-        if !keepingSessionActive { deactivateIfIdle() }
+        WorkoutAudio.queue.async {
+            self.sessionNeeded = false
+            if !keepingSessionActive { self.deactivateOnQueueIfIdle() }
+        }
     }
 
     func deactivateIfIdle() {
+        WorkoutAudio.queue.async { self.deactivateOnQueueIfIdle() }
+    }
+
+    private func deactivateOnQueueIfIdle() {
+        dispatchPrecondition(condition: .onQueue(WorkoutAudio.queue))
         guard sessionActive && !sessionNeeded else { return }
         try? audioSession.setActive(false, options: .notifyOthersOnDeactivation)
         sessionActive = false
