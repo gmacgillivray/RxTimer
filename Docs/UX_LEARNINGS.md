@@ -38,7 +38,7 @@ Query the accessibility button directly when a SwiftUI control contains text wit
 
 ### Active layout changes
 
-Use Clock as the starting view for every mode. Key an in-workout layout choice by workout UUID so recovery keeps the choice and Repeat starts fresh. The old per-mode toggles represented the last view used and should not override the new default. Keep the workout view model outside the layout branch. Use the actual available geometry after safe-area insets and splits. Test the clock and round button for vertical separation in either orientation rather than fixing the button to a particular side of the clock.
+Use Clock as the starting view for every mode unless Settings → Default clock view is set to Performance. Key an in-workout layout choice by workout UUID so recovery keeps the choice and Repeat starts fresh. The old per-mode toggles represented the last view used and should not override the new default. Keep the workout view model outside the layout branch. Use the actual available geometry after safe-area insets and splits. Test the clock and round button for vertical separation in either orientation rather than fixing the button to a particular side of the clock.
 
 ### Comparing the iPad timer with the approved design
 

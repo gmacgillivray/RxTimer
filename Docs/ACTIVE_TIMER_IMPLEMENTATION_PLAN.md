@@ -36,7 +36,7 @@ Manual For Time completion is a normal finish. A manually shortened AMRAP or EMO
 
 ### Proposed edge-case policies to confirm before implementation
 
-- Start new workouts and repeats in Clock by default. A switch during a workout belongs to that workout only.
+- Settings → Default clock view selects Clock or Performance for all new workouts and repeats. Clock is the initial choice. A switch during a workout belongs to that workout only.
 - If rest is zero or shorter than five seconds, advance on schedule and carry Undo into the next set until its original deadline. Explicit Skip Rest or a new workout action such as logging a round commits the preceding transition. Layout changes and rotation never commit it. Keep only one actionable finish Undo.
 - Derive an early workout result if a timed set was manually shortened, even if later sets finish normally. Preserve per-set detail. Keep legacy outcomes unchanged. Confirm this aggregate rule against product expectations before changing history semantics.
 - At exactly five seconds the finish wins. Resolve a natural deadline that has already passed before accepting a manual tap. Repeated taps must never advance two sets or create two results.

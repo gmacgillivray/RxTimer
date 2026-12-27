@@ -7,10 +7,15 @@ final class SettingsManager: ObservableObject {
     private let defaults: UserDefaults
 
     private enum Keys {
+        static let defaultPerformance = "com.rxtimer.settings.defaultPerformance"
         static let activeLayout = "com.rxtimer.settings.activeLayout"
         static let audioEnabled = "com.rxtimer.settings.audioEnabled"
         static let hapticsEnabled = "com.rxtimer.settings.hapticsEnabled"
         static let countdownSoundsEnabled = "com.rxtimer.settings.countdownSoundsEnabled"
+    }
+
+    @Published var defaultPerformance: Bool {
+        didSet { defaults.set(defaultPerformance, forKey: Keys.defaultPerformance) }
     }
 
     @Published var audioEnabled: Bool {
@@ -27,6 +32,7 @@ final class SettingsManager: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        self.defaultPerformance = defaults.bool(forKey: Keys.defaultPerformance)
 
         // Default to true if not previously set
         if defaults.object(forKey: Keys.audioEnabled) == nil {
@@ -49,7 +55,7 @@ extension SettingsManager {
     func usesPerformance(restoring workoutID: UUID?) -> Bool {
         guard let workoutID,
               let saved = defaults.dictionary(forKey: Keys.activeLayout)?[workoutID.uuidString] as? Bool
-        else { return false }
+        else { return defaultPerformance }
         return saved
     }
 
