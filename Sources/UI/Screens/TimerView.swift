@@ -200,31 +200,35 @@ struct TimerView: View {
 
     // MARK: - Countdown View
     private var countdownView: some View {
-        VStack(spacing: isLandscape ? 12 : 28) {
-            Spacer()
+        // Reserve the top and bottom controls first. Two digits must fit even at 10.
+        let height = max(120, canvas.height - 128)
+        let titleSize = max(24, min(canvas.width, height) * 0.115)
+        let digitSize = max(72, min(canvas.width * 0.63, height * 0.59))
+        return VStack(spacing: 0) {
+            Spacer(minLength: 0)
 
             Text(viewModel.state == .countdownPaused ? "Paused" : "Get Ready")
-                .font(.system(size: 32, weight: .bold, design: .rounded))
+                .font(.system(size: titleSize, weight: .bold, design: .rounded))
                 .foregroundColor(.white)
                 .textCase(.uppercase)
 
             ZStack {
                 Text(viewModel.countdownText)
-                    .font(.system(size: isLandscape ? (isIPadLandscape ? 140 : 72) : (horizontalSizeClass == .regular ? 200 : 100), weight: .bold, design: .rounded))
+                    .font(.system(size: digitSize, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .foregroundColor(accentColorForTimerType)
                     .accessibilityLabel("Starting in \(viewModel.countdownText) seconds")
                     .opacity(viewModel.state == .countdownPaused ? 0.3 : 1.0)
-                
+
                 if viewModel.state == .countdownPaused {
                     Image(systemName: "play.fill")
-                        .font(.system(size: 100))
+                        .font(.system(size: digitSize * 0.33))
                         .foregroundColor(.white.opacity(0.9))
                         .shadow(color: .black.opacity(0.4), radius: 10, x: 0, y: 4)
                 }
             }
 
-            Spacer()
+            Spacer(minLength: 0)
 
             // Skip countdown hint
             if viewModel.state == .countdown {
@@ -241,13 +245,17 @@ struct TimerView: View {
                     .padding(.horizontal, 20)
                     .padding(.vertical, 10)
                 }
+                .frame(minHeight: 44)
                 .accessibilityLabel("Skip countdown and start workout")
+            } else {
+                Color.clear.frame(height: 44)
             }
-
-            Spacer()
-                .frame(height: 40)
         }
-        .padding()
+        .lineLimit(1).minimumScaleFactor(0.5)
+        .padding(.horizontal, 16)
+        .padding(.top, 52)
+        .padding(.bottom, 20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle()) // Make full area tappable
         .onTapGesture {
             viewModel.toggleCountdownPause()
