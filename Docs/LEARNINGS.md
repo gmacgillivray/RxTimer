@@ -54,3 +54,9 @@ A finish request can synchronously deliver a tick before accepting the action. D
 Keep the original Core Data model available for lightweight migration. Resolve new managed objects against the active model explicitly. Loading a legacy SQLite model alongside the current version can make class-based entity lookup ambiguous. Test by creating an old store, reopening it through PersistenceController and writing a new result.
 
 An absent actualRestSeconds means history lacks reliable set timing. A measured zero means the athlete took no rest. Keep those values distinct and never infer work from the final logged split or rest from the configured duration. Ending during recovered rest updates the previous set's rest and ends the session early. Undo must restore the paused rest anchor without adding another working set.
+
+### Keeping workout controls responsive during audio stalls
+
+Keep session activation, deactivation, player creation and playback on the same serial audio queue. Timer events must return without waiting for the audio server. A blocked rest cue used to consume the entire Finish Set undo window. When checking this path, enable sound and measure from the tap itself, since UI automation can wait for the app to become idle before it starts looking for Undo.
+
+Skip cues still waiting to start after one second so delayed countdowns cannot play in a burst. Even a dropped or failed completion cue must release the session if the workout is still idle.

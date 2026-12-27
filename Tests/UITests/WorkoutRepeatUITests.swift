@@ -181,7 +181,7 @@ final class WorkoutRepeatUITests: XCTestCase {
 extension WorkoutRepeatUITests {
     func testAutomaticEMOMSetAndUndo() {
         let app = XCUIApplication()
-        app.launchArguments += ["-LastUsedConfig.EMOM", "default"]
+        app.launchArguments += ["-LastUsedConfig.EMOM", "default", "-com.rxtimer.settings.audioEnabled", "YES"]
         app.launch()
         let mode = app.staticTexts["EMOM"].firstMatch
         XCTAssertTrue(mode.waitForExistence(timeout: 5))
