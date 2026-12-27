@@ -27,7 +27,7 @@ struct TimerView: View {
         onWorkoutStateChange: ((Bool) -> Void)? = nil,
         onFinish: ((WorkoutSummaryData) -> Void)? = nil
     ) {
-        _performance = State(initialValue: SettingsManager.shared.usesPerformance(for: configuration.timerType))
+        _performance = State(initialValue: SettingsManager.shared.usesPerformance(restoring: restoredState?.id))
         _viewModel = StateObject(wrappedValue: startedTimer ?? TimerViewModel(
             configuration: configuration,
             restoredState: restoredState,
@@ -471,7 +471,7 @@ struct TimerView: View {
                     }
                     Button {
                         performance.toggle()
-                        SettingsManager.shared.setPerformance(performance, for: viewModel.timerType)
+                        SettingsManager.shared.setPerformance(performance, forWorkout: viewModel.workoutID)
                     } label: {
                         Image(systemName: performance ? "clock" : "chart.bar.fill")
                             .font(.system(size: 21 * timerScale))

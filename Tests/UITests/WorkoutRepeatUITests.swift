@@ -35,6 +35,7 @@ final class WorkoutRepeatUITests: XCTestCase {
         app.launchArguments += ["-LastUsedConfig.FT", "default"]
         app.launch()
         startForTime(in: app)
+        app.buttons["Switch to Performance"].tap()
         app.buttons["Pause workout"].tap()
         XCTAssertTrue(app.buttons["Resume from clock"].waitForExistence(timeout: 5))
         app.terminate()
@@ -45,11 +46,13 @@ final class WorkoutRepeatUITests: XCTestCase {
         restore.buttons["Resume"].tap()
         let resume = app.buttons["Resume from clock"]
         XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Switch to Clock"].exists)
         resume.tap()
 
         endWorkout(in: app)
         app.buttons["Repeat this workout"].tap()
         skipCountdown(in: app)
+        XCTAssertTrue(app.buttons["Switch to Performance"].exists)
         endWorkout(in: app)
         finishAndReturnHome(in: app)
     }
@@ -75,11 +78,7 @@ final class WorkoutRepeatUITests: XCTestCase {
         XCTAssertTrue(round.isHittable)
         XCTAssertTrue(clock.exists)
         XCTAssertGreaterThan(round.frame.minY, clock.frame.maxY)
-        let switcher = app.buttons["Switch to Clock"]
-        XCTAssertTrue(switcher.isHittable)
-        switcher.tap()
-        XCTAssertTrue(app.buttons["Switch to Performance"].waitForExistence(timeout: 3))
-        XCTAssertTrue(round.isHittable)
+        XCTAssertTrue(app.buttons["Switch to Performance"].isHittable)
         attachScreenshot("Clock landscape")
         app.buttons["Switch to Performance"].tap()
         XCTAssertGreaterThan(clock.frame.width, app.frame.width * 0.52)
@@ -238,6 +237,7 @@ extension WorkoutRepeatUITests {
             }
             app.buttons["Start Workout"].tap()
             skipCountdown(in: app)
+            XCTAssertTrue(app.buttons["Switch to Performance"].exists)
             let label = mode + (capped ? " capped" : "")
             for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
                 XCUIDevice.shared.orientation = orientation
