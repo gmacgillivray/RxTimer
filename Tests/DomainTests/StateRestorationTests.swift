@@ -469,6 +469,7 @@ extension StateRestorationTests {
         time.addTimeInterval(7)
         resumed.requestManualFinish()
         second.suspendDisplayUpdates()
+        XCTAssertEqual(resumed.pendingFinishSets?.map(\.workingTime), [13, 7])
         XCTAssertTrue(store.fetchAllWorkouts().isEmpty)
         time.addTimeInterval(5)
         let (final, _) = reload()
@@ -563,8 +564,10 @@ extension StateRestorationTests {
         let vm = TimerViewModel(configuration: config, restoredState: saved,
                                 stateManager: stateManager, persistence: store, engine: engine)
         vm.requestManualFinish(endEntireWorkout: true)
+        XCTAssertEqual(vm.pendingFinishSets?.map(\.workingTime), [60])
         clock.addTimeInterval(2)
         vm.undoManualFinish()
+        XCTAssertNil(vm.pendingFinishSets)
         XCTAssertEqual(vm.state, .paused)
         XCTAssertEqual(engine.restElapsedForRecovery, 10)
         XCTAssertTrue(store.fetchAllWorkouts().isEmpty)

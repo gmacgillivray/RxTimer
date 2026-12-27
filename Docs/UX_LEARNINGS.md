@@ -59,3 +59,9 @@ The previous paused screen devoted two thirds of the action row to Resume and Re
 ### Between-set rest
 
 Group the rest countdown, remaining-rest bar, next set and previous work duration together. Keep the previous set outcome explicit for shortened timed sets. During the reversible window, Undo and Skip Rest share the action row equally. Undo shows seconds until the finish becomes final. Skip Rest expands when Undo expires. Check that the two progress indicators use their own deadlines and that the clock and actions fit with splits open.
+
+### Five-second workout finish
+
+Show total work during the Undo window. Read completed working times and the frozen final set from the pending transition. A finish during recovered rest already has that set in the checkpoint. Never append a second copy or include rest in the work clock. Show up to three recent set times and keep the full breakdown in the saved summary.
+
+Both active layouts share the finish screen. Give Undo the full action row. Replay Preview belongs to the mockup. Repeat becomes available in the saved summary after the engine commits the result.

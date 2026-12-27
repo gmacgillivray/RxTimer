@@ -88,6 +88,17 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
     private var checkpoint: WorkoutState?
     var manualTransition: TimerEngine.ManualTransition? { engine.pendingTransition }
     var undoSeconds: Int { engine.undoSeconds }
+
+    // Project the checkpoint without publishing a result or including rest in the work clock.
+    var pendingFinishSets: [SetDuration]? {
+        guard let finish = manualTransition, finish.endsWorkout else { return nil }
+        var sets = finish.durations
+        if finish.pausedRest == nil {
+            sets.append(SetDuration(setNumber: finish.set, workingTime: finish.elapsed, restTime: 0))
+        }
+        return sets
+    }
+
     private var restoringRounds = false
 
     // MARK: - Last Round Tracking (for display)

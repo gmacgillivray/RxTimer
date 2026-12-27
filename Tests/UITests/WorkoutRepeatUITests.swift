@@ -14,7 +14,11 @@ final class WorkoutRepeatUITests: XCTestCase {
         startForTime(in: app)
         attachScreenshot("Running final set")
         app.buttons["Finish Workout"].tap()
-        app.buttons["Undo finish"].tap()
+        let undo = app.buttons["Undo finish"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 3))
+        XCTAssertGreaterThan(undo.frame.width, app.frame.width * 0.8)
+        attachScreenshot("Provisional workout finish")
+        undo.tap()
         XCTAssertTrue(app.buttons["Finish Workout"].waitForExistence(timeout: 3))
         for _ in 0..<2 {
             endWorkout(in: app)
@@ -164,6 +168,9 @@ final class WorkoutRepeatUITests: XCTestCase {
         XCTAssertTrue(finish.waitForExistence(timeout: 5))
         finish.tap()
         XCTAssertTrue(app.buttons["Undo finish"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["WORKOUT FINISHED"].exists)
+        XCTAssertFalse(app.buttons["Switch to Performance"].exists)
+        XCTAssertFalse(app.buttons["Switch to Clock"].exists)
         XCTAssertFalse(app.buttons["Resume from clock"].exists)
         XCTAssertFalse(app.buttons["Tap to resume"].exists)
         XCTAssertTrue(app.buttons["Repeat this workout"].waitForExistence(timeout: 9))
