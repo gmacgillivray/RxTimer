@@ -405,8 +405,9 @@ struct TimerView: View {
                 } else {
                     VStack(spacing: 8) {
                         clockDisplay
-                        if !isLandscape {
-                            metrics.frame(height: size.height * (performance ? 0.48 : 0.17))
+                        if !isLandscape && (performance || viewModel.timerType == .emom) {
+                            let fraction: CGFloat = viewModel.timerType == .emom ? (performance ? 0.48 : 0.17) : 0.36
+                            metrics.frame(height: size.height * fraction)
                         }
                     }
                 }
@@ -447,32 +448,42 @@ struct TimerView: View {
     }
 
     private var workoutHeader: some View {
-        HStack(spacing: 10) {
-            Label(viewModel.timerTypeDisplayName.uppercased(), systemImage: "timer")
-                .foregroundColor(accentColorForTimerType)
-            if canResumeClock {
-                Button("Tap to resume", action: viewModel.resumeTapped)
-                    .font(.system(size: 13 * timerScale, weight: .medium)).foregroundColor(.white.opacity(0.8)).frame(minHeight: 44)
+        let hasRounds = viewModel.timerType != .emom
+        let compact = canvas.width < 600
+        let showCounter = hasRounds || (isLandscape && !performance)
+        return VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Label(viewModel.timerTypeDisplayName.uppercased(), systemImage: "timer")
+                        .foregroundColor(accentColorForTimerType)
+                    if canResumeClock {
+                        Button("Tap to resume", action: viewModel.resumeTapped)
+                            .font(.system(size: 13 * timerScale, weight: .medium)).foregroundColor(.white.opacity(0.8)).frame(minHeight: 44)
+                    }
+                }
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                if !compact && showCounter {
+                    counter
+                }
+                HStack(spacing: 10) {
+                    if viewModel.numSets > 1 {
+                        Text("SET \(viewModel.currentSet) / \(viewModel.numSets)")
+                    }
+                    Button {
+                        performance.toggle()
+                        SettingsManager.shared.setPerformance(performance, for: viewModel.timerType)
+                    } label: {
+                        Image(systemName: performance ? "clock" : "chart.bar.fill")
+                            .font(.system(size: 21 * timerScale))
+                            .frame(width: 46 * timerScale, height: 46 * timerScale)
+                            .background(.white.opacity(0.1), in: Circle())
+                    }
+                    .foregroundColor(accentColorForTimerType)
+                    .accessibilityLabel(performance ? "Switch to Clock" : "Switch to Performance")
+                }
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing)
             }
-            Spacer()
-            if isLandscape && !performance {
-                counter
-                Spacer()
-            }
-            if viewModel.numSets > 1 {
-                Text("SET \(viewModel.currentSet) / \(viewModel.numSets)")
-            }
-            Button {
-                performance.toggle()
-                SettingsManager.shared.setPerformance(performance, for: viewModel.timerType)
-            } label: {
-                Image(systemName: performance ? "clock" : "chart.bar.fill")
-                    .font(.system(size: 21 * timerScale))
-                    .frame(width: 46 * timerScale, height: 46 * timerScale)
-                    .background(.white.opacity(0.1), in: Circle())
-            }
-            .foregroundColor(accentColorForTimerType)
-            .accessibilityLabel(performance ? "Switch to Clock" : "Switch to Performance")
+            if compact && showCounter { counter }
         }
         .font(.system(size: 17 * timerScale, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
     }
@@ -481,13 +492,15 @@ struct TimerView: View {
         let interval = viewModel.timerType == .emom
         return HStack(spacing: 8) {
             Text(interval ? "\(viewModel.currentInterval) / \(viewModel.numIntervals)" : "\(viewModel.roundCount)")
-                .font(.system(size: (isLandscape && !performance ? 26 : performance ? 48 : 38) * timerScale, weight: .bold))
+                .font(.system(size: (!interval || (isLandscape && !performance) ? 26 : performance ? 48 : 38) * timerScale, weight: .bold))
                 .foregroundColor(accentColorForTimerType)
             Text(interval ? (minuteIntervals ? "MINUTE" : "INTERVAL") : "ROUNDS LOGGED")
                 .font(.system(size: 15 * timerScale, weight: .semibold))
                 .foregroundColor(.white.opacity(0.8))
         }
         .monospacedDigit().lineLimit(1).minimumScaleFactor(0.55)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(interval ? "intervalCounter" : "roundsLogged")
     }
 
     private var clockReference: String {
@@ -562,7 +575,7 @@ struct TimerView: View {
 
     private var metrics: some View {
         VStack(spacing: 12 * timerScale) {
-            counter
+            if viewModel.timerType == .emom { counter }
             if performance {
                 let emom = viewModel.timerType == .emom
                 let left = Double(viewModel.configuration.totalDurationSeconds ?? 0) - viewModel.getCurrentElapsed()

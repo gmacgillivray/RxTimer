@@ -65,3 +65,7 @@ Group the rest countdown, remaining-rest bar, next set and previous work duratio
 Show total work during the Undo window. Read completed working times and the frozen final set from the pending transition. A finish during recovered rest already has that set in the checkpoint. Never append a second copy or include rest in the work clock. Show up to three recent set times and keep the full breakdown in the saved summary.
 
 Both active layouts share the finish screen. Give Undo the full action row. Replay Preview belongs to the mockup. Repeat becomes available in the saved summary after the engine commits the result.
+
+### Active timer header
+
+Keep Rounds Logged centred against the full screen in Clock and Performance. Equal-width outer columns prevent the mode or set label from pushing the counter off-centre. Narrow windows place the count on its own centred header line. EMOM keeps its interval reference.
