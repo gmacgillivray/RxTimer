@@ -328,3 +328,34 @@ extension WorkoutRepeatUITests {
         endWorkout(in: app)
     }
 }
+
+extension WorkoutRepeatUITests {
+    func testGetReadyInBothOrientations() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-LastUsedConfig.FT", "default"]
+        XCUIDevice.shared.orientation = .portrait
+        defer { XCUIDevice.shared.orientation = .portrait }
+        app.launch()
+        for wide in [false, true] {
+            if wide { XCUIDevice.shared.orientation = .landscapeLeft }
+            app.staticTexts["FOR TIME"].firstMatch.tap()
+            app.buttons["Start Workout"].tap()
+            let skip = app.buttons["Skip countdown and start workout"]
+            XCTAssertTrue(skip.waitForExistence(timeout: 4))
+            let title = app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Get Ready")).firstMatch
+            let digits = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Starting in")).firstMatch
+            attachScreenshot(wide ? "Get Ready landscape" : "Get Ready portrait")
+            XCTAssertTrue(skip.isHittable)
+            XCTAssertGreaterThan(title.frame.height, app.frame.height * 0.06)
+            XCTAssertGreaterThan(digits.frame.height, app.frame.height * 0.35)
+            XCTAssertLessThanOrEqual(title.frame.maxY, digits.frame.minY)
+            XCTAssertLessThanOrEqual(digits.frame.maxY, skip.frame.minY)
+            digits.tap()
+            XCTAssertFalse(skip.exists)
+            digits.tap()
+            skipCountdown(in: app)
+            endWorkout(in: app)
+            finishAndReturnHome(in: app)
+        }
+    }
+}
