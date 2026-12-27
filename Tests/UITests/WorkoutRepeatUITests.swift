@@ -22,6 +22,7 @@ final class WorkoutRepeatUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Finish Workout"].waitForExistence(timeout: 3))
         for _ in 0..<2 {
             endWorkout(in: app)
+            XCTAssertFalse(app.buttons["Set 1, 0 rounds"].exists)
             app.buttons["Repeat this workout"].tap()
             skipCountdown(in: app)
         }
@@ -129,6 +130,17 @@ final class WorkoutRepeatUITests: XCTestCase {
 
         XCUIDevice.shared.orientation = .landscapeLeft
         endWorkout(in: app)
+        let firstSet = app.buttons["Set 1, 1 round"]
+        let secondSet = app.buttons["Set 2, 0 rounds"]
+        XCTAssertTrue(firstSet.isSelected)
+        secondSet.tap()
+        XCTAssertTrue(app.staticTexts["No rounds logged"].waitForExistence(timeout: 3))
+        XCTAssertTrue(secondSet.isSelected)
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(secondSet.isSelected)
+        firstSet.tap()
+        XCTAssertFalse(app.staticTexts["No rounds logged"].exists)
+        XCTAssertTrue(app.buttons["Repeat this workout"].isHittable)
         finishAndReturnHome(in: app)
     }
 

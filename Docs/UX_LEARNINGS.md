@@ -69,3 +69,9 @@ Both active layouts share the finish screen. Give Undo the full action row. Repl
 ### Active timer header
 
 Keep Rounds Logged centred against the full screen in Clock and Performance. Equal-width outer columns prevent the mode or set label from pushing the counter off-centre. Narrow windows place the count on its own centred header line. EMOM keeps its interval reference.
+
+### Workout summary comparisons
+
+RoundTracker reserves space for planned sets. Show selectors for recorded sets, including those with no rounds, and hide the selector for a single recorded set. Keep workout totals independent of the selection. Compute the average from completed splits, since the last logged round can precede the end of work. Start each set with no prior split.
+
+For EMOM, count full intervals separately in each set. Show partial time in that set's bar. Time elapsed cannot tell us whether the athlete completed the prescribed movements.
