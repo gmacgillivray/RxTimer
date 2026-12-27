@@ -16,6 +16,18 @@ struct SettingsView: View {
 
                 List {
                     Section {
+                        Picker("Default clock view", selection: $settings.defaultPerformance) {
+                            Text("Clock").tag(false)
+                            Text("Performance").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                    } header: {
+                        Text("Default clock view")
+                    } footer: {
+                        Text("Applies to new workouts and repeats. Switching views during a workout only changes that session.")
+                    }
+
+                    Section {
                         Toggle(isOn: $settings.audioEnabled) {
                             Label("Sound Effects", systemImage: "speaker.wave.2.fill")
                         }

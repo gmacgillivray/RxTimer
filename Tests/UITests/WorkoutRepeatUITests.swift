@@ -33,6 +33,7 @@ final class WorkoutRepeatUITests: XCTestCase {
         let app = XCUIApplication()
         // Start from the default one-set configuration regardless of earlier workouts.
         app.launchArguments += ["-LastUsedConfig.FT", "default"]
+        app.launchArguments += ["-com.rxtimer.settings.defaultPerformance", "NO"]
         app.launch()
         startForTime(in: app)
         app.buttons["Switch to Performance"].tap()
@@ -63,6 +64,7 @@ final class WorkoutRepeatUITests: XCTestCase {
         app.launchArguments += ["-LastUsedConfig.FT", "default"]
         XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = .portrait }
+        app.launchArguments += ["-com.rxtimer.settings.defaultPerformance", "NO"]
         app.launch()
 
         let mode = app.staticTexts["FOR TIME"].firstMatch
@@ -221,6 +223,7 @@ extension WorkoutRepeatUITests {
                                 "-LastUsedConfig.AMRAP", "default"]
         XCUIDevice.shared.orientation = .portrait
         defer { XCUIDevice.shared.orientation = .portrait }
+        app.launchArguments += ["-com.rxtimer.settings.defaultPerformance", "NO"]
         app.launch()
         for (mode, capped) in [("AMRAP", false), ("FOR TIME", false), ("FOR TIME", true), ("EMOM", false)] {
             let entry = app.staticTexts[mode].firstMatch
@@ -356,6 +359,50 @@ extension WorkoutRepeatUITests {
             skipCountdown(in: app)
             endWorkout(in: app)
             finishAndReturnHome(in: app)
+        }
+    }
+}
+
+extension WorkoutRepeatUITests {
+    func testDefaultClockSetting() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-LastUsedConfig.FT", "default"]
+        app.launch()
+        app.buttons["Settings"].tap()
+        let clock = app.buttons["Clock"]
+        let performance = app.buttons["Performance"]
+        XCTAssertTrue(performance.waitForExistence(timeout: 5))
+        let original = performance.isSelected
+        performance.tap()
+        XCTAssertTrue(performance.isSelected)
+        attachScreenshot("Clock settings")
+        app.buttons["Done"].tap()
+        app.terminate()
+        app.launch()
+        startForTime(in: app)
+        let switchToClock = app.buttons["Switch to Clock"]
+        XCTAssertTrue(switchToClock.waitForExistence(timeout: 4))
+        switchToClock.tap()
+        endWorkout(in: app)
+        finishAndReturnHome(in: app)
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(performance.waitForExistence(timeout: 5))
+        XCTAssertTrue(performance.isSelected)
+        clock.tap()
+        XCTAssertTrue(clock.isSelected)
+        attachScreenshot("Clock settings landscape")
+        app.buttons["Done"].tap()
+        startForTime(in: app)
+        XCTAssertTrue(app.buttons["Switch to Performance"].waitForExistence(timeout: 4))
+        endWorkout(in: app)
+        finishAndReturnHome(in: app)
+        if original {
+            app.buttons["Settings"].tap()
+            performance.tap()
+            app.buttons["Done"].tap()
         }
     }
 }

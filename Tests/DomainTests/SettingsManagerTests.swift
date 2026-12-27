@@ -84,6 +84,20 @@ final class SettingsManagerTests: XCTestCase {
 }
 
 extension SettingsManagerTests {
+    func testDefaultLayoutPersistsIndependentlyOfCurrentWorkout() {
+        let workout = UUID()
+        let settings = SettingsManager(defaults: testDefaults)
+        XCTAssertFalse(settings.defaultPerformance)
+        settings.defaultPerformance = true
+        settings.setPerformance(false, forWorkout: workout)
+        let restored = SettingsManager(defaults: testDefaults)
+        XCTAssertTrue(restored.usesPerformance(restoring: nil))
+        XCTAssertTrue(restored.usesPerformance(restoring: UUID()))
+        XCTAssertFalse(restored.usesPerformance(restoring: workout))
+        restored.defaultPerformance = false
+        XCTAssertFalse(SettingsManager(defaults: testDefaults).defaultPerformance)
+    }
+
     func testClockDefaultAndWorkoutScopedOverride() {
         let settings = SettingsManager(defaults: testDefaults)
         let workout = UUID()

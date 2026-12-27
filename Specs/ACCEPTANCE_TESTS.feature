@@ -40,3 +40,11 @@ Feature: Active workout timing, transitions and cues
     When set elapsed reaches 45 seconds
     Then interval 2 has 15 seconds remaining
     And there is no manual round or Mark Done button
+
+  Scenario: Default clock view persists separately from an in-workout switch
+    Given Clock is the initial view for new workouts
+    When I select Performance as the default clock view in Settings and relaunch the app
+    Then a new workout starts in Performance
+    When I switch to Clock and recover that workout after relaunch
+    Then the recovered workout uses Clock
+    And repeating it starts in Performance
