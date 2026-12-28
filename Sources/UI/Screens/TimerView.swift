@@ -459,6 +459,7 @@ struct TimerView: View {
         let hasRounds = viewModel.timerType != .emom
         let compact = canvas.width < 600
         let showCounter = hasRounds || (isLandscape && !performance)
+        let centerCounter = !compact && showCounter
         return VStack(spacing: 0) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 0) {
@@ -470,30 +471,39 @@ struct TimerView: View {
                     }
                 }
                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-                if !compact && showCounter {
+                // Equal flexible sides keep the middle independent of the details label.
+                if centerCounter {
                     counter
+                } else if viewModel.numSets > 1 {
+                    setIndicator
                 }
                 HStack(spacing: 10) {
-                    if viewModel.numSets > 1 {
-                        Text("SET \(viewModel.currentSet) / \(viewModel.numSets)")
+                    if centerCounter && viewModel.numSets > 1 {
+                        setIndicator
                     }
                     Button {
                         performance.toggle()
                         SettingsManager.shared.setPerformance(performance, forWorkout: viewModel.workoutID)
                     } label: {
-                        Image(systemName: performance ? "clock" : "chart.bar.fill")
-                            .font(.system(size: 21 * timerScale))
-                            .frame(width: 46 * timerScale, height: 46 * timerScale)
-                            .background(.white.opacity(0.1), in: Circle())
+                        Text(performance ? "Hide details" : "Show details")
+                            .font(.system(size: 15 * timerScale, weight: .semibold))
+                            .padding(.horizontal, 10)
+                            .frame(minHeight: max(44, 46 * timerScale))
+                            .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
                     }
                     .foregroundColor(accentColorForTimerType)
-                    .accessibilityLabel(performance ? "Switch to Clock" : "Switch to Performance")
+                    .accessibilityValue(performance ? "Performance view" : "Clock view")
+                    .layoutPriority(1)
                 }
                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing)
             }
             if compact && showCounter { counter }
         }
         .font(.system(size: 17 * timerScale, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
+    }
+
+    private var setIndicator: some View {
+        Text("SET \(viewModel.currentSet) / \(viewModel.numSets)")
     }
 
     private var counter: some View {
