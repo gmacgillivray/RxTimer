@@ -481,7 +481,7 @@ struct TimerView: View {
                         performance.toggle()
                         SettingsManager.shared.setPerformance(performance, forWorkout: viewModel.workoutID)
                     } label: {
-                        Label(performance ? "Hide details" : "Show details", systemImage: "chart.bar.fill")
+                        Text(performance ? "Hide details" : "Show details")
                             .font(.system(size: 15 * timerScale, weight: .semibold))
                             .padding(.horizontal, 10)
                             .frame(minHeight: max(44, 46 * timerScale))
