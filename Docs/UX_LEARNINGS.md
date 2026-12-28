@@ -89,3 +89,7 @@ Use the Core Data object ID to keep selection stable across layout changes. Keep
 ### Settings previews
 
 The clock cards illustrate one sample workout. Exclude example times from accessibility labels so each card announces its name and selection. Check the last switch by tapping it after rotation. A partly clipped switch can still be reported as hittable by UI automation.
+
+### Closing a round
+
+For AMRAP and For Time, Finish Set and Finish Workout close the interval from the last logged split (or set start) to the tap. Ending paused work uses the frozen work time. Ignore a second tap within 0.1 seconds of logging a round. Undo restores the pre-finish splits. Automatic expiry can leave a partial round, so retain only logged splits there. Rest and EMOM never add rounds.

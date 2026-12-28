@@ -475,7 +475,8 @@ extension StateRestorationTests {
         let (final, _) = reload()
         let result = try XCTUnwrap(final.result)
         XCTAssertEqual(result.duration, 20, accuracy: 0.001)
-        XCTAssertEqual(result.roundSplits.map(\.count), [1, 0])
+        XCTAssertEqual(result.roundSplits.map { $0.map(\.splitTime) }, [[10, 3], [7]])
+        XCTAssertEqual(store.fetchAllWorkouts().first?.savedSummary?.roundSplits, result.roundSplits)
         final.requestManualFinish()
         XCTAssertEqual(store.fetchAllWorkouts().map(\.id), [result.id])
     }
@@ -549,10 +550,10 @@ extension StateRestorationTests {
         XCTAssertEqual(summary.id, result.id)
         XCTAssertEqual(summary.configuration, config)
         XCTAssertEqual(summary.duration, result.duration)
-        XCTAssertEqual(summary.loggedRounds, 1)
+        XCTAssertEqual(summary.loggedRounds, 2)
         XCTAssertEqual(summary.roundSplits, result.roundSplits)
         XCTAssertEqual(summary.setDurations, result.setDurations)
-        XCTAssertEqual(saved.roundSplitSets.map(\.count), [1, 0, 0])
+        XCTAssertEqual(saved.roundSplitSets.map(\.count), [2, 0, 0])
     }
 }
 
