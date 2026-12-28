@@ -85,3 +85,7 @@ Let the grid choose its column count from the width SwiftUI offers it. Reading U
 Use the recorded configuration for History → Repeat, including the original number of planned sets. Open the configuration screen before starting. A saved result may have fewer recorded sets than planned. Full intervals require the original interval length and actual work in each set. Keep elapsed-only history readable when that timing is unavailable.
 
 Use the Core Data object ID to keep selection stable across layout changes. Keep selection separate from the automatic first-row preview so rotating an untouched list does not push a portrait detail screen.
+
+### Settings previews
+
+The clock cards illustrate one sample workout. Exclude example times from accessibility labels so each card announces its name and selection. Check the last switch by tapping it after rotation. A partly clipped switch can still be reported as hittable by UI automation.

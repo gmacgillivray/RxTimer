@@ -417,7 +417,7 @@ extension WorkoutRepeatUITests {
         performance.tap()
         XCTAssertTrue(performance.isSelected)
         attachScreenshot("Clock settings")
-        app.buttons["Done"].tap()
+        app.buttons["Close settings"].tap()
         app.terminate()
         app.launch()
         startForTime(in: app)
@@ -435,7 +435,7 @@ extension WorkoutRepeatUITests {
         clock.tap()
         XCTAssertTrue(clock.isSelected)
         attachScreenshot("Clock settings landscape")
-        app.buttons["Done"].tap()
+        app.buttons["Close settings"].tap()
         startForTime(in: app)
         XCTAssertTrue(app.buttons["Switch to Performance"].waitForExistence(timeout: 4))
         endWorkout(in: app)
@@ -443,7 +443,7 @@ extension WorkoutRepeatUITests {
         if original {
             app.buttons["Settings"].tap()
             performance.tap()
-            app.buttons["Done"].tap()
+            app.buttons["Close settings"].tap()
         }
     }
 }
@@ -474,5 +474,58 @@ extension WorkoutRepeatUITests {
         XCTAssertFalse(app.buttons["Pause workout"].exists)
         app.buttons["Cancel"].tap()
         XCTAssertTrue(app.buttons["Workout History"].waitForExistence(timeout: 5))
+    }
+}
+
+extension WorkoutRepeatUITests {
+    func testSettingsFeedbackAndRotation() {
+        let app = XCUIApplication()
+        XCUIDevice.shared.orientation = .portrait
+        defer { XCUIDevice.shared.orientation = .portrait }
+        app.launch()
+        app.buttons["Settings"].tap()
+        let sound = app.switches["Sound effects"].firstMatch
+        let beeps = app.switches["Countdown beeps"].firstMatch
+        let haptics = app.switches["Haptic feedback"].firstMatch
+        XCTAssertTrue(sound.waitForExistence(timeout: 5))
+        func isOn(_ control: XCUIElement) -> Bool { control.value as? String == "1" }
+        func set(_ control: XCUIElement, _ enabled: Bool) {
+            if isOn(control) != enabled {
+                control.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+            }
+            XCTAssertEqual(isOn(control), enabled)
+        }
+        let original = (sound: isOn(sound), beeps: isOn(beeps), haptics: isOn(haptics))
+        let performance = app.buttons["Performance"].isSelected
+        app.buttons["Clock"].tap()
+        set(sound, true)
+        set(beeps, true)
+        set(haptics, true)
+        XCTAssertTrue(haptics.isHittable)
+        attachScreenshot("SettingsPortrait")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(haptics.isHittable)
+        XCTAssertTrue(app.buttons["Clock"].isSelected)
+        attachScreenshot("SettingsLandscape")
+        set(sound, false)
+        XCTAssertFalse(beeps.isEnabled)
+        set(haptics, false)
+        app.buttons["Close settings"].tap()
+        app.terminate()
+        app.launch()
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(sound.waitForExistence(timeout: 5))
+        XCTAssertFalse(isOn(sound))
+        XCTAssertFalse(isOn(haptics))
+        XCTAssertFalse(beeps.isEnabled)
+        set(sound, true)
+        XCTAssertTrue(beeps.isEnabled)
+        XCTAssertTrue(isOn(beeps))
+        set(beeps, false)
+        set(beeps, original.beeps)
+        set(sound, original.sound)
+        set(haptics, original.haptics)
+        if performance { app.buttons["Performance"].tap() }
+        app.buttons["Close settings"].tap()
     }
 }
