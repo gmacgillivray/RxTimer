@@ -8,6 +8,8 @@ struct MainContainerView: View {
     // Transient data carried between navigation states
     @State private var pendingWorkoutSummary: WorkoutSummaryData?
 
+    @State private var historyConfiguration: TimerConfiguration?
+
     // State restoration prompt
     @State private var pendingRestoredState: WorkoutState?
     @State private var showRestorePrompt: Bool = false
@@ -22,7 +24,8 @@ struct MainContainerView: View {
             },
             onStartWorkout: startWorkout,
             quickStartConfiguration: lastWorkout.configuration,
-            onQuickStart: startLastWorkout
+            onQuickStart: startLastWorkout,
+            historyConfiguration: $historyConfiguration
         )
         // Active workout full-screen cover
         .fullScreenCover(isPresented: Binding(
@@ -62,12 +65,9 @@ struct MainContainerView: View {
             get: { navState == .history },
             set: { if !$0 { navState = .home } }
         )) {
-            NavigationView {
-                WorkoutHistoryView(
-                    onSelectWorkout: { workout in
-                        // Dismiss history when workout detail is implemented
-                    }
-                )
+            WorkoutHistoryView { configuration in
+                historyConfiguration = configuration
+                navState = .home
             }
         }
         .preferredColorScheme(.dark)

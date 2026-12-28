@@ -12,6 +12,7 @@ struct TimerSelectionView: View {
     // Internal navigation state
     @State private var showingConfiguration = false
     @State private var selectedConfiguration: TimerConfiguration?
+    @Binding private var historyConfiguration: TimerConfiguration?
     @State private var showingSettings = false
 
     // Callbacks
@@ -25,12 +26,14 @@ struct TimerSelectionView: View {
         onWorkoutComplete: @escaping (WorkoutSummaryData) -> Void,
         onStartWorkout: @escaping (TimerConfiguration) -> Void,
         quickStartConfiguration: TimerConfiguration? = nil,
-        onQuickStart: (() -> Void)? = nil
+        onQuickStart: (() -> Void)? = nil,
+        historyConfiguration: Binding<TimerConfiguration?> = .constant(nil)
     ) {
         self.onWorkoutComplete = onWorkoutComplete
         self.onStartWorkout = onStartWorkout
         self.quickStartConfiguration = quickStartConfiguration
         self.onQuickStart = onQuickStart
+        _historyConfiguration = historyConfiguration
         _viewModel = StateObject(
             wrappedValue: TimerSelectionViewModel(
                 onSelectTimer: { _ in },
@@ -71,6 +74,12 @@ struct TimerSelectionView: View {
             .sheet(isPresented: $showingSettings) {
                 SettingsView()
             }
+        }
+        .onChange(of: historyConfiguration) { configuration in
+            guard let configuration else { return }
+            selectedConfiguration = configuration
+            showingConfiguration = true
+            historyConfiguration = nil
         }
         .navigationViewStyle(.stack) // P0: Force single-column layout on all devices
         .preferredColorScheme(.dark)

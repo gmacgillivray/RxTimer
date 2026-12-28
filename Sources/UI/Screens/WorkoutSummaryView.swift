@@ -23,12 +23,17 @@ struct WorkoutSummaryView: View {
     private var work: Double {
         data.setDurations.reduce(0) { $0 + $1.workingTime }
     }
-    private var tone: Color {
-        switch config.timerType {
-        case .amrap: return Color(red: 1, green: 0.616, blue: 0.22)
-        case .forTime: return Color(red: 0.376, green: 0.686, blue: 1)
-        case .emom: return Color(red: 0.267, green: 0.875, blue: 0.78)
-        }
+    private var tone: Color { config.timerType.summaryAccent }
+    enum Presentation { case finished, history, preview }
+    var presentation: Presentation = .finished
+    private var historyPreview: Bool { presentation == .preview }
+
+    private var savedDate: String {
+        let date = data.timestamp
+        let time = date.formatted(date: .omitted, time: .shortened)
+        if Calendar.current.isDateInToday(date) { return "Today · " + time }
+        if Calendar.current.isDateInYesterday(date) { return "Yesterday · " + time }
+        return date.formatted(date: .abbreviated, time: .shortened)
     }
 
     private func clock(_ seconds: Double) -> String {
@@ -53,7 +58,38 @@ struct WorkoutSummaryView: View {
         }
     }
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if historyPreview {
+            preview
+        } else {
+            fullSummary
+        }
+    }
+
+    private var preview: some View {
+        VStack(spacing: 8) {
+            HStack {
+                Text(config.timerType.displayName).foregroundColor(tone).bold()
+                Text(prescription)
+                Spacer()
+                Text(savedDate)
+                    .foregroundColor(.secondary).font(.system(size: 16))
+            }
+            .font(.system(size: 20))
+            .lineLimit(1)
+            Divider()
+            ScrollView {
+                VStack(spacing: 12) {
+                    resultMetrics
+                    details
+                }
+            }
+        }
+        .monospacedDigit()
+        .minimumScaleFactor(0.7)
+    }
+
+    private var fullSummary: some View {
         GeometryReader { proxy in
             let wide = proxy.size.width > proxy.size.height && proxy.size.width >= 940
             VStack(spacing: 0) {
@@ -68,6 +104,9 @@ struct WorkoutSummaryView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.vertical, 19)
+                if presentation == .history {
+                    Text(savedDate).foregroundColor(.secondary).padding(.bottom, 10)
+                }
                 Divider()
                 ScrollView {
                     if wide {
@@ -112,7 +151,7 @@ struct WorkoutSummaryView: View {
                     .background(tone, in: RoundedRectangle(cornerRadius: 18))
                     .foregroundColor(.black)
             }
-            .accessibilityLabel("Finish and return to home")
+            .accessibilityLabel(presentation == .history ? "Return to history" : "Finish and return to home")
         }
         .font(.system(size: 23, weight: .semibold))
         .buttonStyle(.plain)
@@ -120,8 +159,8 @@ struct WorkoutSummaryView: View {
 
     private func metric(_ label: String, _ value: String) -> some View {
         VStack(spacing: 3) {
-            Text(label).font(.system(size: 18)).foregroundColor(.secondary)
-            Text(value).font(.system(size: 29, weight: .semibold))
+            Text(label).font(.system(size: historyPreview ? 16 : 18)).foregroundColor(.secondary)
+            Text(value).font(.system(size: historyPreview ? 25 : 29, weight: .semibold))
         }
         .lineLimit(1)
         .frame(maxWidth: .infinity)
@@ -139,35 +178,39 @@ struct WorkoutSummaryView: View {
             }
         }
         .lineLimit(1)
-        .font(.system(size: header ? 18 : 21))
-        .frame(minHeight: header ? 30 : 35)
+        .font(.system(size: historyPreview ? (header ? 16 : 18) : (header ? 18 : 21)))
+        .frame(minHeight: historyPreview || header ? 30 : 35)
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var resultMetrics: some View {
+        VStack(spacing: 0) {
+            Text(headline.value)
+                .font(.system(size: historyPreview ? 82 : 116, weight: .bold))
+                .lineLimit(1).foregroundColor(tone)
+            Text(headline.title).font(.system(size: historyPreview ? 16 : 19, weight: .semibold))
+                .tracking(2).foregroundColor(Color(white: 0.83))
+        }
+        .accessibilityElement(children: .combine)
+        HStack(spacing: 0) {
+            if config.timerType == .forTime {
+                metric("Rounds", "\(data.loggedRounds)")
+            } else {
+                metric("Work", clock(work))
+            }
+            Divider()
+            metric("Rest", clock(data.setDurations.reduce(0) { $0 + $1.restTime }))
+            Divider()
+            metric("Total time", clock(data.duration))
+        }
+        .padding(.vertical, historyPreview ? 10 : 17)
+        .background(Color(white: 0.10), in: RoundedRectangle(cornerRadius: 18))
     }
 
     private var overview: some View {
         let mixed = data.setDurations.contains { $0.endedEarly != true }
         return VStack(spacing: 20) {
-            VStack(spacing: 0) {
-                Text(headline.value)
-                    .font(.system(size: 116, weight: .bold))
-                    .lineLimit(1).foregroundColor(tone)
-                Text(headline.title).font(.system(size: 19, weight: .semibold))
-                    .tracking(2).foregroundColor(Color(white: 0.83))
-            }
-            .accessibilityElement(children: .combine)
-            HStack(spacing: 0) {
-                if config.timerType == .forTime {
-                    metric("Rounds", "\(data.loggedRounds)")
-                } else {
-                    metric("Work", clock(work))
-                }
-                Divider()
-                metric("Rest", clock(data.setDurations.reduce(0) { $0 + $1.restTime }))
-                Divider()
-                metric("Total time", clock(data.duration))
-            }
-            .padding(.vertical, 17)
-            .background(Color(white: 0.10), in: RoundedRectangle(cornerRadius: 18))
+            resultMetrics
             VStack(spacing: 0) {
                 row(["Set", emom ? "Full intervals" : "Rounds", "Work", "Rest"], header: true)
                 ForEach(data.setDurations, id: \.setNumber) { set in
@@ -189,7 +232,7 @@ struct WorkoutSummaryView: View {
             let sets = data.recordedSets
             let current = selectedSet ?? sets.first ?? 1
             let stats = SummarySplits(rounds: data.splits(in: current))
-            VStack(spacing: 9) {
+            VStack(spacing: historyPreview ? 6 : 9) {
                 HStack {
                     Text("Round splits").font(.system(size: 24, weight: .bold))
                     Spacer()
@@ -244,7 +287,7 @@ struct WorkoutSummaryView: View {
                                 Text(count == 1 ? "1 round" : "\(count) rounds")
                                     .font(.system(size: 17)).opacity(0.82)
                             }
-                            .frame(width: max(126, (geo.size.width - 4) / CGFloat(sets.count) - 6), height: 72)
+                            .frame(width: max(126, (geo.size.width - 4) / CGFloat(sets.count) - 6), height: historyPreview ? 62 : 72)
                             .foregroundColor(number == current ? .black : .white)
                             .background(number == current ? tone : Color.clear, in: RoundedRectangle(cornerRadius: 14))
                             .contentShape(Rectangle())
@@ -257,7 +300,7 @@ struct WorkoutSummaryView: View {
                 .padding(5)
             }
         }
-        .frame(height: 82)
+        .frame(height: historyPreview ? 72 : 82)
         .background(Color(white: 0.12), in: RoundedRectangle(cornerRadius: 18))
     }
 
@@ -322,4 +365,15 @@ struct WorkoutSummaryView: View {
                 .font(.system(size: 17)).foregroundColor(.secondary)
         }
     }
+}
+
+extension TimerType {
+    var summaryAccent: Color {
+        switch self {
+        case .amrap: return Color(red: 1, green: 0.616, blue: 0.22)
+        case .forTime: return Color(red: 0.376, green: 0.686, blue: 1)
+        case .emom: return Color(red: 0.267, green: 0.875, blue: 0.78)
+        }
+    }
+
 }

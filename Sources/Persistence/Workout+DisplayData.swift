@@ -41,3 +41,32 @@ extension Workout: WorkoutSummaryDisplayData {
         }
     }
 }
+
+extension Workout {
+    var repeatConfiguration: TimerConfiguration? {
+        guard let saved = configuration, let mode = timerType.flatMap(TimerType.init(rawValue:)) else { return nil }
+        let config = TimerConfiguration(
+            timerType: mode,
+            timeCapSeconds: saved.timeCapSeconds == 0 ? nil : Int(saved.timeCapSeconds),
+            durationSeconds: saved.durationSeconds == 0 ? nil : Int(saved.durationSeconds),
+            numIntervals: saved.numIntervals == 0 ? nil : Int(saved.numIntervals),
+            intervalDurationSeconds: saved.intervalDurationSeconds == 0 ? nil : Int(saved.intervalDurationSeconds),
+            numSets: Int(saved.numSets),
+            restDurationSeconds: saved.numSets > 1 ? Int(saved.restDurationSeconds) : nil
+        )
+        return config.isUsable ? config : nil
+    }
+
+    // Older workouts store elapsed time but cannot separate actual work from rest.
+    var savedSummary: WorkoutSummaryData? {
+        guard let config = repeatConfiguration, let id, let timestamp else { return nil }
+        let durations = setDurationDetails
+        guard !durations.isEmpty else { return nil }
+        let splits = roundSplitSets.map { set in
+            set.map { RoundSplitDisplay(roundNumber: $0.roundNumber, splitTime: $0.splitTime, setElapsed: $0.setElapsed) }
+        }
+        return WorkoutSummaryData(id: id, configuration: config, duration: totalDurationSeconds,
+                                  repCount: 0, roundCount: splits.last?.count ?? 0, wasCompleted: wasCompleted,
+                                  roundSplits: splits, setDurations: durations, timestamp: timestamp)
+    }
+}
