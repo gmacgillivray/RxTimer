@@ -547,3 +547,35 @@ extension TimerViewModelTests {
         XCTAssertEqual(history.first { $0.id == second.id }?.totalDurationSeconds, 42)
     }
 }
+
+final class SummaryLayoutTests: XCTestCase {
+    func testSelectedSetExcludesFutureSetsAndResetsDeltas() {
+        let rounds = [[40, 50, 48], [20, 10], []].map { times in
+            times.enumerated().map { RoundSplitDisplay(roundNumber: $0.offset + 1, splitTime: Double($0.element)) }
+        }
+        let data = WorkoutSummaryData(configuration: .init(timerType: .amrap, numSets: 3),
+            duration: 168, repCount: 0, roundCount: 2, wasCompleted: false, roundSplits: rounds,
+            setDurations: [.init(setNumber: 1, workingTime: 138, restTime: 0),
+                           .init(setNumber: 2, workingTime: 30, restTime: 0)])
+        XCTAssertEqual(data.recordedSets, [1, 2])
+        XCTAssertEqual(data.loggedRounds, 5)
+        let first = SummarySplits(rounds: data.splits(in: 1))
+        let second = SummarySplits(rounds: data.splits(in: 2))
+        XCTAssertEqual(first.average, 46)
+        XCTAssertEqual(first.delta(at: 1), 10)
+        XCTAssertEqual(first.delta(at: 2), -2)
+        XCTAssertNil(second.delta(at: 0))
+        XCTAssertEqual(second.average, 15)
+        XCTAssertEqual(second.delta(at: 1), -10)
+        XCTAssertNil(SummarySplits(rounds: []).average)
+    }
+
+    func testPartialIntervalsDoNotCarryAcrossSets() {
+        let data = WorkoutSummaryData(configuration: .init(timerType: .emom, numIntervals: 4,
+            intervalDurationSeconds: 30, numSets: 2), duration: 160, repCount: 0,
+            roundCount: 0, wasCompleted: false, roundSplits: [],
+            setDurations: [.init(setNumber: 1, workingTime: 50, restTime: 30),
+                           .init(setNumber: 2, workingTime: 80, restTime: 0)])
+        XCTAssertEqual(data.elapsedIntervals, 3)
+    }
+}
