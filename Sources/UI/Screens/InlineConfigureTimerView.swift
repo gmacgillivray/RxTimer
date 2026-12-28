@@ -1,683 +1,381 @@
 import SwiftUI
 
-private enum PresentationPhase {
-    case configuration
-    case workout
-}
-
 struct InlineConfigureTimerView: View {
-    let timerType: TimerType
+    @State private var configuration: TimerConfiguration
+    @State private var previousCap: Int
+    @State private var editor: Field?
+    @Environment(\.horizontalSizeClass) private var horizontalSize
+    @Environment(\.verticalSizeClass) private var verticalSize
+
     let onStart: (TimerConfiguration) -> Void
-    let onWorkoutComplete: (WorkoutSummaryData) -> Void
     let onCancel: () -> Void
 
-    @State private var configuration: TimerConfiguration
-    
-    // Environment
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @Environment(\.presentationMode) private var presentationMode
-    @Environment(\.colorScheme) private var colorScheme
+    private enum Field: String {
+        case work = "Time per set"
+        case cap = "Cap per set"
+        case interval = "Interval length"
+        case rest = "Rest between sets"
+    }
 
-    init(
-        configuration: TimerConfiguration,
-        onStart: @escaping (TimerConfiguration) -> Void,
-        onWorkoutComplete: @escaping (WorkoutSummaryData) -> Void,
-        onCancel: @escaping () -> Void
-    ) {
-        self.timerType = configuration.timerType
-        self.onStart = onStart
-        self.onWorkoutComplete = onWorkoutComplete
-        self.onCancel = onCancel
-
+    init(configuration: TimerConfiguration, onStart: @escaping (TimerConfiguration) -> Void,
+         onCancel: @escaping () -> Void) {
         _configuration = State(initialValue: configuration)
+        _previousCap = State(initialValue: configuration.timeCapSeconds ?? 1200)
+        self.onStart = onStart
+        self.onCancel = onCancel
     }
 
+    private var compact: Bool { horizontalSize == .compact || verticalSize == .compact }
+    private var mode: TimerType { configuration.timerType }
+    private var tone: Color { mode.summaryAccent }
+    private var capped: Bool { configuration.timeCapSeconds != nil }
+    private var rest: Int { configuration.restDurationSeconds ?? 0 }
+    private let surface = Color(white: 0.105)
+    private let muted = Color(white: 0.69)
+
     var body: some View {
-        ZStack {
+        GeometryReader { geo in
+            let wide = geo.size.width > geo.size.height && geo.size.width >= 640
             VStack(spacing: 0) {
-                // Header
-                ConfigurationHeader(
-                    title: timerType.displayName,
-                    subtitle: subtitle,
-                    iconName: iconName,
-                    iconColor: iconColor
-                )
-                .padding(.bottom)
-                .background(Color(UIColor.systemGroupedBackground)) // Ensure opacity
+                header
+                Divider()
+                if wide {
+                    HStack(spacing: compact ? 14 : 34) {
+                        VStack(spacing: 10) {
+                            Spacer(minLength: 0)
+                            preview
+                            Spacer(minLength: 0)
+                            if compact { start }
+                        }
+                        .frame(width: geo.size.width * (compact ? 0.39 : 0.42))
+                        Divider().padding(.vertical, compact ? 8 : 32)
+                        form(showPreview: false)
+                    }
+                } else {
+                    form(showPreview: true)
+                }
+                if !wide || !compact { start }
+            }
+            .padding(.horizontal, compact ? 16 : 32)
+        }
+        .navigationBarHidden(true)
+        .foregroundColor(.white)
+        .background(Color(white: 0.02).ignoresSafeArea())
+        .monospacedDigit()
+        .buttonStyle(.plain)
+    }
 
-                // Scrollable Content
+    private var header: some View {
+        let icon = mode == .forTime ? "stopwatch" : mode == .amrap ? "flame.fill" : "clock.arrow.circlepath"
+        let subtitle = mode == .forTime ? "Count up with optional time cap" :
+            mode == .amrap ? "As Many Rounds As Possible" : "Every Minute On the Minute"
+        return HStack(spacing: compact ? 10 : 17) {
+            Image(systemName: icon)
+                .font(.system(size: compact ? 20 : 26, weight: .semibold))
+                .foregroundColor(tone)
+                .frame(width: compact ? 42 : 58, height: compact ? 42 : 58)
+                .background(tone.opacity(0.14), in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(mode.displayName)
+                    .font(.system(size: compact ? 24 : 34, weight: .bold))
+                    .accessibilityAddTraits(.isHeader)
+                Text(subtitle).font(.system(size: compact ? 13 : 17)).foregroundColor(muted)
+            }
+            Spacer(minLength: 0)
+            Button(action: onCancel) {
+                Image(systemName: "xmark").font(.system(size: 17, weight: .semibold))
+                    .frame(width: 44, height: 44).background(Color(white: 0.15), in: Circle())
+            }
+            .accessibilityLabel("Cancel")
+        }
+        .padding(.vertical, compact ? 8 : 20)
+    }
+
+    private var start: some View {
+        Button { onStart(configuration) } label: {
+            Label("Start Workout", systemImage: "play.fill")
+                .font(.system(size: compact ? 19 : 23, weight: .semibold))
+                .foregroundColor(.black)
+                .frame(maxWidth: .infinity, minHeight: compact ? 52 : 70)
+                .background(tone, in: RoundedRectangle(cornerRadius: compact ? 14 : 18))
+        }
+        .disabled(!configuration.isUsable)
+        .opacity(configuration.isUsable ? 1 : 0.45)
+        .padding(.bottom, compact ? 6 : 14)
+    }
+
+    private func clock(_ seconds: Int) -> String {
+        if seconds >= 3600 {
+            return String(format: "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
+        }
+        return String(format: "%02d:%02d", seconds / 60, seconds % 60)
+    }
+
+    private func metric(_ name: String, _ value: String) -> some View {
+        VStack(spacing: compact ? 3 : 6) {
+            Text(name).font(.system(size: compact ? 13 : 17)).foregroundColor(muted)
+            Text(value).font(.system(size: compact ? 18 : 25, weight: .semibold))
+        }
+        .lineLimit(1).minimumScaleFactor(0.7)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var preview: some View {
+        let count = configuration.numSets
+        let length = configuration.totalDurationSeconds
+        let label = mode == .forTime ? (capped ? "TIME CAP PER SET" : "COUNT UP PER SET") : "WORK PER SET"
+        return VStack(spacing: compact ? 12 : 28) {
+            VStack(spacing: 4) {
+                Text(length.map(clock) ?? "No cap")
+                    .font(.system(size: compact ? 55 : (length == nil ? 92 : 108), weight: .bold))
+                    .foregroundColor(tone)
+                    .lineLimit(1).minimumScaleFactor(0.55)
+                Text(label).font(.system(size: compact ? 12 : 17, weight: .semibold))
+                    .tracking(2).foregroundColor(Color(white: 0.83))
+            }
+            .accessibilityElement(children: .combine)
+            if count > 1 {
+                HStack(spacing: 0) {
+                    metric("Sets", String(count))
+                    Divider().frame(height: compact ? 32 : 44)
+                    metric("Total rest", clock((count - 1) * rest))
+                    if let total = configuration.plannedWorkoutDurationSeconds {
+                        Divider().frame(height: compact ? 32 : 44)
+                        metric(mode == .forTime ? "Max time" : "Planned time", clock(total))
+                    }
+                }
+                .frame(height: compact ? 62 : 94)
+                .background(surface, in: RoundedRectangle(cornerRadius: 18))
+                sequence(count: count, work: length.map(clock) ?? "Open")
+            }
+        }
+    }
+
+    private func sequence(count: Int, work: String) -> some View {
+        GeometryReader { geo in
+            let gap: CGFloat = compact ? 4 : 6
+            let restWidth: CGFloat = compact ? 43 : 57
+            let restSpace = rest == 0 ? gap : restWidth + gap * 2
+            let width = (geo.size.width - CGFloat(count - 1) * restSpace) / CGFloat(count)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: gap) {
+                    ForEach(1...count, id: \.self) { i in
+                        if i > 1 && rest > 0 {
+                            segment("Rest", clock(rest), work: false).frame(width: restWidth)
+                        }
+                        segment("Set \(i)", work, work: true).frame(width: max(compact ? 58 : 75, width))
+                    }
+                }
+            }
+        }
+        .frame(height: compact ? 46 : 63)
+    }
+
+    private func segment(_ label: String, _ time: String, work: Bool) -> some View {
+        VStack(spacing: compact ? 4 : 8) {
+            Text(label).fontWeight(work ? .semibold : .regular).foregroundColor(work ? .white : muted)
+            Capsule().fill(work ? tone : Color(white: 0.34)).frame(height: compact ? 6 : 8)
+            Text(time).foregroundColor(muted)
+        }
+        .font(.system(size: compact ? 12 : 15))
+        .lineLimit(1).minimumScaleFactor(0.65)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func form(showPreview: Bool) -> some View {
+        GeometryReader { geo in
+            ScrollViewReader { reader in
                 ScrollView {
-                    VStack(spacing: 24) {
-                        // Specific Settings
-                        switch timerType {
-                        case .forTime:
-                            forTimeSection
-                        case .amrap:
-                            amrapSection
-                        case .emom:
-                            emomSection
+                    VStack(spacing: 0) {
+                        Spacer(minLength: compact ? 10 : 16)
+                        if showPreview {
+                            preview
+                            Spacer(minLength: compact ? 15 : 20)
                         }
-
-                        // Common Settings
-                        multiSetSection
-
-                        // Bottom spacer for sticky button
-                        Spacer()
-                            .frame(height: 80)
+                        VStack(alignment: .leading, spacing: compact ? 16 : 30) {
+                            workSection
+                            setsSection
+                        }
+                        .font(.system(size: compact ? 16 : 20, weight: .medium))
+                        Spacer(minLength: compact ? 12 : 16)
                     }
-                    .frame(maxWidth: horizontalSizeClass == .regular ? 600 : .infinity)
-                    .padding(.horizontal)
-                    .padding(.bottom, 20)
-                    .frame(maxWidth: .infinity) // Center the constrained content
+                    .frame(minHeight: geo.size.height)
+                }
+                .onChange(of: editor) { field in
+                    guard let field else { return }
+                    withAnimation { reader.scrollTo(field, anchor: .center) }
                 }
             }
-            
-            // Sticky Footer
-            VStack {
-                Spacer()
-                StickyStartButton(action: startWorkout, color: iconColor)
-                    .disabled(!configuration.isUsable)
+        }
+    }
+
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: compact ? 8 : 13) {
+            Text(title).font(.system(size: compact ? 18 : 23, weight: .semibold))
+                .accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0, content: content)
+                .padding(.horizontal, compact ? 14 : 22)
+                .background(surface, in: RoundedRectangle(cornerRadius: 19))
+        }
+    }
+
+    @ViewBuilder private var workSection: some View {
+        switch mode {
+        case .amrap:
+            section("Work duration") {
+                duration(.work, seconds: configuration.durationSeconds ?? 600, presets: [300, 600, 900, 1200])
             }
-        }
-        .background(
-            Color(UIColor.systemGroupedBackground)
-                .ignoresSafeArea()
-        )
-        .navigationTitle("Configure Timer")
-        .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden()
-        .toolbar {
-            ToolbarItem(placement: .navigationBarLeading) {
-                Button("Cancel", action: onCancel)
-            }
-        }
-    }
-
-    // MARK: - Actions
-    
-    private func startWorkout() {
-        onStart(configuration)
-    }
-    
-    private func finishWorkout(_ summary: WorkoutSummaryData) {
-        onWorkoutComplete(summary)
-        presentationMode.wrappedValue.dismiss()
-    }
-
-    // MARK: - View Components
-
-    private var iconName: String {
-        switch timerType {
-        case .forTime: return "stopwatch"
-        case .amrap: return "flame.fill"
-        case .emom: return "clock.arrow.circlepath"
-        }
-    }
-
-    private var iconColor: Color {
-        timerType.workoutAccent
-    }
-
-    private var subtitle: String {
-        switch timerType {
-        case .forTime: return "Count up with optional time cap"
-        case .amrap: return "As Many Rounds As Possible"
-        case .emom: return "Every Minute On the Minute"
-        }
-    }
-
-    // MARK: - For Time Settings
-    private var forTimeSection: some View {
-        ConfigurationCard {
-            InlineOptionalTimePicker(
-                title: "Time Cap",
-                selection: Binding(
-                    get: { configuration.timeCapSeconds },
-                    set: { configuration.timeCapSeconds = $0 }
-                )
-            )
-        }
-    }
-
-    // MARK: - AMRAP Settings
-    private var amrapSection: some View {
-        ConfigurationCard(title: "Work Duration") {
-            InlineTimePicker(
-                title: "Duration",
-                selection: Binding(
-                    get: { configuration.durationSeconds ?? 600 },
-                    set: { configuration.durationSeconds = $0 }
-                )
-            )
-        }
-    }
-
-    // MARK: - EMOM Settings
-    private var emomSection: some View {
-        ConfigurationCard(title: "Work Intervals") {
-            VStack(spacing: 16) {
-                BigStepper(
-                    title: "Interval Count",
-                    value: Binding(
-                        get: { configuration.numIntervals ?? 10 },
-                        set: { configuration.numIntervals = $0 }
-                    ),
-                    range: 1...60,
-                    color: iconColor
-                )
-                
+        case .emom:
+            section("Work intervals") {
+                step("Intervals per set", value: configuration.numIntervals ?? 10, limit: 60) {
+                    configuration.numIntervals = $0
+                }
                 Divider()
-                
-                InlineTimePicker(
-                    title: "Interval Length",
-                    selection: Binding(
-                        get: { configuration.intervalDurationSeconds ?? 60 },
-                        set: { configuration.intervalDurationSeconds = $0 }
-                    )
-                )
-                
-                if let count = configuration.numIntervals,
-                   let length = configuration.intervalDurationSeconds,
-                   let work = configuration.totalDurationSeconds,
-                   let total = configuration.plannedWorkoutDurationSeconds {
+                duration(.interval, seconds: configuration.intervalDurationSeconds ?? 60)
+            }
+        case .forTime:
+            section("Time cap") {
+                HStack(spacing: 4) {
+                    capOption(false)
+                    capOption(true)
+                }
+                .padding(4).background(Color(white: 0.16), in: RoundedRectangle(cornerRadius: 14))
+                .padding(.vertical, compact ? 9 : 17)
+                if let cap = configuration.timeCapSeconds {
                     Divider()
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("\(count) × \(formatClock(length)) = \(formatClock(work)) work per set")
-                        Text("\(formatClock(total)) planned total, including any rest")
-                    }
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 4)
+                    duration(.cap, seconds: cap)
+                } else {
+                    Text("Finish each set when the work is done.")
+                        .font(.system(size: compact ? 14 : 17)).foregroundColor(muted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.bottom, compact ? 12 : 20)
                 }
             }
         }
     }
 
-    // MARK: - Multi-Set Settings
-    private var multiSetSection: some View {
-        ConfigurationCard(title: "Sets & Rest") {
-            VStack(spacing: 16) {
-                BigStepper(
-                    title: "Sets",
-                    value: Binding(
-                        get: { configuration.numSets },
-                        set: { newValue in
-                            configuration.numSets = newValue
-                            if newValue > 1 && configuration.restDurationSeconds == nil {
-                                configuration.restDurationSeconds = 120
-                            }
-                        }
-                    ),
-                    range: 1...10,
-                    color: iconColor
-                )
+    private func capOption(_ enabled: Bool) -> some View {
+        let selected = enabled == capped
+        return Button {
+            guard !selected else { return }
+            editor = nil
+            if let cap = configuration.timeCapSeconds, cap > 0 { previousCap = cap }
+            configuration.timeCapSeconds = enabled ? previousCap : nil
+        } label: {
+            Text(enabled ? "Time cap" : "No cap")
+                .font(.system(size: compact ? 16 : 18, weight: .semibold))
+                .frame(maxWidth: .infinity, minHeight: compact ? 44 : 48)
+                .background(selected ? tone : .clear, in: RoundedRectangle(cornerRadius: 11))
+                .foregroundColor(selected ? .black : .white)
+                .contentShape(Rectangle())
+        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
 
+    private var setsSection: some View {
+        section(configuration.numSets == 1 ? "Sets" : "Sets & rest") {
+            step("Sets", value: configuration.numSets, limit: 10) { count in
+                configuration.numSets = count
+                if count > 1 && configuration.restDurationSeconds == nil { configuration.restDurationSeconds = 120 }
+                if count == 1 && editor == .rest { editor = nil }
+            }
+            if configuration.numSets > 1 {
                 Divider()
-                InlineTimePicker(
-                    title: "Rest Between Sets",
-                    selection: Binding(
-                        get: { configuration.restDurationSeconds ?? 0 },
-                        set: { configuration.restDurationSeconds = $0 }
-                    ),
-                    isAvailable: configuration.numSets > 1,
-                    unavailableReason: "Needs 2+ sets"
-                )
+                duration(.rest, seconds: rest, presets: [0, 30, 60, 120])
             }
         }
     }
 
-    // MARK: - Helpers
-    private func formatClock(_ seconds: Int) -> String {
-        String(format: "%d:%02d", seconds / 60, seconds % 60)
-    }
-}
-
-// MARK: - New Components
-
-struct ConfigurationHeader: View {
-    let title: String
-    let subtitle: String
-    let iconName: String
-    let iconColor: Color
-
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-
-    private var isIPad: Bool { horizontalSizeClass == .regular }
-
-    var body: some View {
-        HStack(spacing: isIPad ? 24 : 20) {
-            Image(systemName: iconName)
-                .font(.system(size: isIPad ? 50 : 40))
-                .foregroundColor(.white)
-                .frame(width: isIPad ? 85 : 70, height: isIPad ? 85 : 70)
-                .background(iconColor)
-                .clipShape(Circle())
-                .shadow(color: iconColor.opacity(0.4), radius: 8, x: 0, y: 4)
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text(title)
-                    .font(isIPad ? .title : .title2)
-                    .fontWeight(.bold)
-                    .foregroundColor(.primary)
-
-                Text(subtitle)
-                    .font(isIPad ? .body : .subheadline)
-                    .foregroundColor(.secondary)
+    private func step(_ title: String, value: Int, limit: Int, update: @escaping (Int) -> Void) -> some View {
+        HStack {
+            Text(title)
+            Spacer(minLength: 4)
+            ForEach([-1, 1], id: \.self) { delta in
+                if delta == 1 {
+                    Text(String(value)).font(.system(size: compact ? 21 : 27, weight: .semibold))
+                        .frame(width: compact ? 30 : 56)
+                }
+                let allowed = (1...limit).contains(value + delta)
+                Button { update(value + delta) } label: {
+                    Image(systemName: delta == 1 ? "plus" : "minus")
+                        .font(.system(size: compact ? 17 : 20, weight: .semibold)).foregroundColor(tone)
+                        .frame(width: 46, height: 46).background(tone.opacity(0.14), in: Circle())
+                }
+                .disabled(!allowed).opacity(allowed ? 1 : 0.35)
+                .accessibilityLabel((delta == 1 ? "Increase " : "Decrease ") + title)
             }
         }
-        .padding(.top, 20)
-        .padding(.horizontal)
-        .frame(maxWidth: isIPad ? 600 : .infinity, alignment: .leading)
-    }
-}
-
-struct ConfigurationCard<Content: View>: View {
-    let title: String?
-    let content: Content
-
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-
-    private var isIPad: Bool { horizontalSizeClass == .regular }
-
-    init(title: String? = nil, @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.content = content()
+        .frame(minHeight: compact ? 58 : 84)
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if let title {
-                Text(title.uppercased())
-                    .font(isIPad ? .footnote.weight(.bold) : .caption.weight(.bold))
-                    .foregroundColor(.secondary)
-                    .padding(.leading, 4)
-            }
-
-            VStack {
-                content
-            }
-            .padding(isIPad ? 20 : 16)
-            .background(Color(UIColor.secondarySystemGroupedBackground))
-            .cornerRadius(16)
-            .shadow(color: Color.black.opacity(0.05), radius: 5, x: 0, y: 2)
+    private func update(_ field: Field, to seconds: Int) {
+        switch field {
+        case .work: configuration.durationSeconds = seconds
+        case .cap: configuration.timeCapSeconds = seconds
+        case .interval: configuration.intervalDurationSeconds = seconds
+        case .rest: configuration.restDurationSeconds = seconds
         }
     }
-}
 
-struct StickyStartButton: View {
-    let action: () -> Void
-    let color: Color
-
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-
-    private var isIPad: Bool { horizontalSizeClass == .regular }
-
-    var body: some View {
-        VStack {
-            Button(action: action) {
-                Text("Start Workout")
-                    .font(isIPad ? .title3.weight(.semibold) : .headline)
-                    .foregroundColor(.white)
-                    .frame(maxWidth: isIPad ? 600 : .infinity)
-                    .padding(isIPad ? 18 : 16)
-                    .background(color)
-                    .cornerRadius(16)
-                    .shadow(color: color.opacity(0.4), radius: 8, x: 0, y: 4)
-            }
-        }
-        .padding()
-        .background(
-            Color(UIColor.systemGroupedBackground)
-                .opacity(0.9)
-                .ignoresSafeArea()
-        )
-    }
-}
-
-// MARK: - Inline Components
-
-struct InlineTimePicker: View {
-    let title: String
-    @Binding var selection: Int
-    var isAvailable: Bool = true
-    var unavailableReason: String? = nil
-    @State private var isExpanded: Bool = false
-    @State private var minutes: Int = 0
-    @State private var seconds: Int = 0
-
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-
-    private var isIPad: Bool { horizontalSizeClass == .regular }
-
-    var body: some View {
+    private func duration(_ field: Field, seconds: Int, presets: [Int] = []) -> some View {
         VStack(spacing: 0) {
-            // Header (Always Visible)
-            Button(action: {
-                withAnimation {
-                    isExpanded.toggle()
+            Button { editor = editor == field ? nil : field } label: {
+                HStack(spacing: compact ? 8 : 14) {
+                    Text(field.rawValue)
+                    Spacer(minLength: 0)
+                    Text(clock(seconds)).font(.system(size: compact ? 20 : 26, weight: .semibold)).foregroundColor(tone)
+                    Image(systemName: "chevron.right").font(.system(size: 16, weight: .semibold))
+                        .rotationEffect(.degrees(editor == field ? 90 : 0)).foregroundColor(muted)
                 }
-            }) {
-                HStack {
-                    Text(title)
-                        .font(isIPad ? .system(size: 20, weight: .medium) : .body)
-                        .foregroundColor(.primary)
-                    Spacer()
-                    HStack {
-                        ZStack(alignment: .trailing) {
-                            Text(formatSeconds(selection))
-                                .opacity(isAvailable ? 1 : 0)
-                                .accessibilityHidden(!isAvailable)
-                            if let unavailableReason {
-                                Text(unavailableReason)
-                                    .opacity(isAvailable ? 0 : 1)
-                                    .accessibilityHidden(isAvailable)
-                            }
-                        }
-                        .font(isIPad ? .system(size: 18) : .body)
-                        Image(systemName: "chevron.right")
-                            .font(isIPad ? .footnote : .caption)
-                            .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                            .foregroundColor(.gray)
-                            .opacity(isAvailable ? 1 : 0)
-                            .accessibilityHidden(true)
-                    }
-                    .foregroundColor(.secondary)
-                }
-                .padding(.vertical, isIPad ? 12 : 8)
-                .frame(minHeight: 44)
+                .frame(minHeight: compact ? 52 : 76)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .disabled(!isAvailable)
-            .onChange(of: isAvailable) { available in
-                if !available {
-                    isExpanded = false
+            .accessibilityLabel(field.rawValue)
+            .accessibilityValue(clock(seconds))
+            if editor == field {
+                HStack(spacing: 0) {
+                    wheel("Minutes", range: 0..<100, value: seconds / 60) { update(field, to: $0 * 60 + seconds % 60) }
+                    wheel("Seconds", range: 0..<60, value: seconds % 60) { update(field, to: seconds / 60 * 60 + $0) }
+                }
+                if seconds == 0 && field != .rest {
+                    Text("Choose a time above zero.").foregroundColor(.orange).font(.subheadline)
                 }
             }
-
-            // Expanded Content
-            if isExpanded && isAvailable {
-                VStack(spacing: 16) {
-                    Divider()
-                    HStack {
-                        Picker("Minutes", selection: $minutes) {
-                            ForEach(0..<100) { min in
-                                Text("\(min) min").tag(min)
-                            }
+            if !presets.isEmpty {
+                HStack(spacing: compact ? 6 : 10) {
+                    ForEach(presets, id: \.self) { value in
+                        let selected = seconds == value
+                        Button {
+                            update(field, to: value)
+                            editor = nil
+                        } label: {
+                            Text(value == 0 ? "None" : value < 60 ? "\(value) sec" : "\(value / 60) min")
+                                .font(.system(size: compact ? 14 : 17, weight: .semibold))
+                                .lineLimit(1).minimumScaleFactor(0.8)
+                                .foregroundColor(selected ? .black : .white)
+                                .frame(maxWidth: .infinity, minHeight: compact ? 44 : 46)
+                                .background(selected ? tone : Color(white: 0.17), in: RoundedRectangle(cornerRadius: 12))
                         }
-                        .pickerStyle(.wheel)
-                        .frame(maxWidth: .infinity)
-                        .clipped()
-
-                        Picker("Seconds", selection: $seconds) {
-                            ForEach(0..<60) { sec in
-                                Text("\(sec) sec").tag(sec)
-                            }
-                        }
-                        .pickerStyle(.wheel)
-                        .frame(maxWidth: .infinity)
-                        .clipped()
+                        .accessibilityAddTraits(selected ? .isSelected : [])
                     }
-                    .frame(height: isIPad ? 180 : 150)
                 }
-                .onAppear {
-                    syncWheels(from: selection)
-                }
-                .onChange(of: selection) { newValue in
-                    syncWheels(from: newValue)
-                }
-                .onChange(of: minutes) { _ in updateSelection() }
-                .onChange(of: seconds) { _ in updateSelection() }
+                .padding(.bottom, compact ? 12 : 20)
             }
         }
+        .id(field)
     }
 
-    private func syncWheels(from totalSeconds: Int) {
-        let mins = totalSeconds / 60
-        let secs = totalSeconds % 60
-        if minutes != mins || seconds != secs {
-            minutes = mins
-            seconds = secs
-        }
-    }
-
-    private func updateSelection() {
-        let totalSeconds = (minutes * 60) + seconds
-        if selection != totalSeconds {
-            selection = totalSeconds
-        }
-    }
-
-    private func formatSeconds(_ seconds: Int) -> String {
-        let mins = seconds / 60
-        let secs = seconds % 60
-        if secs == 0 {
-            return "\(mins) min"
-        } else {
-            return String(format: "%d:%02d", mins, secs)
-        }
-    }
-}
-
-struct InlineOptionalTimePicker: View {
-    let title: String
-    @Binding var selection: Int?
-    @State private var isExpanded: Bool = false
-    @State private var minutes: Int = 0
-    @State private var seconds: Int = 0
-
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-
-    private var isIPad: Bool { horizontalSizeClass == .regular }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            // Header
-            Button(action: {
-                withAnimation {
-                    isExpanded.toggle()
-                }
-            }) {
-                HStack {
-                    Text(title)
-                        .font(isIPad ? .system(size: 20, weight: .medium) : .body)
-                        .foregroundColor(.primary)
-                    Spacer()
-                    HStack {
-                        if let val = selection {
-                            Text(formatSeconds(val))
-                                .font(isIPad ? .system(size: 18) : .body)
-                        } else {
-                            Text("No Cap")
-                                .font(isIPad ? .system(size: 18) : .body)
-                        }
-                        Image(systemName: "chevron.right")
-                            .font(isIPad ? .footnote : .caption)
-                            .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                            .foregroundColor(.gray)
-                    }
-                    .foregroundColor(.secondary)
-                }
-                .padding(.vertical, isIPad ? 12 : 8)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            // Expanded Content
-            if isExpanded {
-                VStack(spacing: 16) {
-                    Divider()
-
-                    // No Time Cap Toggle
-                    Toggle("No Time Cap", isOn: Binding(
-                        get: { selection == nil },
-                        set: { isNone in
-                            if isNone {
-                                selection = nil
-                            } else {
-                                // Default to 20 mins if re-enabling
-                                selection = (minutes * 60) + seconds
-                                if selection == 0 { selection = 1200; syncWheels(from: 1200) }
-                            }
-                        }
-                    ))
-                    
-                    if selection != nil {
-                        HStack {
-                            Picker("Minutes", selection: $minutes) {
-                                ForEach(0..<100) { min in
-                                    Text("\(min) min").tag(min)
-                                }
-                            }
-                            .pickerStyle(.wheel)
-                            .frame(maxWidth: .infinity)
-                            .clipped()
-
-                            Picker("Seconds", selection: $seconds) {
-                                ForEach(0..<60) { sec in
-                                    Text("\(sec) sec").tag(sec)
-                                }
-                            }
-                            .pickerStyle(.wheel)
-                            .frame(maxWidth: .infinity)
-                            .clipped()
-                        }
-                        .frame(height: isIPad ? 180 : 150)
-                    }
-                }
-                .onAppear {
-                    syncWheels(from: selection)
-                }
-                .onChange(of: selection) { newValue in
-                    syncWheels(from: newValue)
-                }
-                .onChange(of: minutes) { _ in updateSelection() }
-                .onChange(of: seconds) { _ in updateSelection() }
+    private func wheel(_ title: String, range: Range<Int>, value: Int, set: @escaping (Int) -> Void) -> some View {
+        Picker(title, selection: Binding(get: { value }, set: set)) {
+            ForEach(range, id: \.self) { n in
+                Text("\(n) " + (title == "Minutes" ? "min" : "sec")).tag(n)
             }
         }
-    }
-
-    private func syncWheels(from selection: Int?) {
-        if let totalSeconds = selection {
-            let mins = totalSeconds / 60
-            let secs = totalSeconds % 60
-            if minutes != mins || seconds != secs {
-                minutes = mins
-                seconds = secs
-            }
-        }
-    }
-
-    private func updateSelection() {
-        guard selection != nil else { return } // Don't update if disabled
-        
-        let totalSeconds = (minutes * 60) + seconds
-        if selection != totalSeconds {
-            selection = totalSeconds
-        }
-    }
-
-    private func formatSeconds(_ seconds: Int) -> String {
-        let mins = seconds / 60
-        let secs = seconds % 60
-        if secs == 0 {
-            return "\(mins) min"
-        } else {
-            return String(format: "%d:%02d", mins, secs)
-        }
-    }
-}
-
-struct BigStepper: View {
-    let title: String
-    @Binding var value: Int
-    let range: ClosedRange<Int>
-    let color: Color
-
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-
-    private var isIPad: Bool { horizontalSizeClass == .regular }
-
-    var body: some View {
-        if isIPad {
-            // iPad: vertical layout keeps label and controls grouped
-            VStack(spacing: 12) {
-                Text(title)
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundColor(.primary)
-
-                HStack(spacing: 24) {
-                    Button(action: {
-                        if value > range.lowerBound { value -= 1 }
-                    }) {
-                        Image(systemName: "minus.circle.fill")
-                            .font(.system(size: 40))
-                            .foregroundColor(value > range.lowerBound ? color : .gray.opacity(0.3))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Decrease \(title)")
-                    .disabled(value <= range.lowerBound)
-
-                    Text("\(value)")
-                        .font(.system(size: 28, weight: .semibold, design: .rounded))
-                        .frame(minWidth: 40)
-                        .multilineTextAlignment(.center)
-                        .foregroundColor(.primary)
-
-                    Button(action: {
-                        if value < range.upperBound { value += 1 }
-                    }) {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.system(size: 40))
-                            .foregroundColor(value < range.upperBound ? color : .gray.opacity(0.3))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Increase \(title)")
-                    .disabled(value >= range.upperBound)
-                }
-            }
-            .padding(.vertical, 8)
-        } else {
-            // iPhone: horizontal layout
-            HStack {
-                Text(title)
-                    .font(.body)
-                    .foregroundColor(.primary)
-
-                Spacer()
-
-                HStack(spacing: 20) {
-                    Button(action: {
-                        if value > range.lowerBound { value -= 1 }
-                    }) {
-                        Image(systemName: "minus.circle.fill")
-                            .font(.system(size: 32))
-                            .foregroundColor(value > range.lowerBound ? color : .gray.opacity(0.3))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Decrease \(title)")
-                    .disabled(value <= range.lowerBound)
-
-                    Text("\(value)")
-                        .font(.system(size: 20, weight: .semibold, design: .rounded))
-                        .frame(minWidth: 30)
-                        .multilineTextAlignment(.center)
-                        .foregroundColor(.primary)
-
-                    Button(action: {
-                        if value < range.upperBound { value += 1 }
-                    }) {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.system(size: 32))
-                            .foregroundColor(value < range.upperBound ? color : .gray.opacity(0.3))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Increase \(title)")
-                    .disabled(value >= range.upperBound)
-                }
-            }
-            .padding(.vertical, 4)
-        }
+        .pickerStyle(.wheel)
+        .frame(maxWidth: .infinity)
+        .frame(height: compact ? 140 : 180)
+        .clipped()
     }
 }

@@ -16,20 +16,17 @@ struct TimerSelectionView: View {
     @State private var showingSettings = false
 
     // Callbacks
-    let onWorkoutComplete: (WorkoutSummaryData) -> Void
     let onStartWorkout: (TimerConfiguration) -> Void
     let quickStartConfiguration: TimerConfiguration?
     let onQuickStart: (() -> Void)?
 
     init(
         onNavigateToHistory: @escaping () -> Void,
-        onWorkoutComplete: @escaping (WorkoutSummaryData) -> Void,
         onStartWorkout: @escaping (TimerConfiguration) -> Void,
         quickStartConfiguration: TimerConfiguration? = nil,
         onQuickStart: (() -> Void)? = nil,
         historyConfiguration: Binding<TimerConfiguration?> = .constant(nil)
     ) {
-        self.onWorkoutComplete = onWorkoutComplete
         self.onStartWorkout = onStartWorkout
         self.quickStartConfiguration = quickStartConfiguration
         self.onQuickStart = onQuickStart
@@ -101,7 +98,6 @@ struct TimerSelectionView: View {
                             viewModel.saveConfiguration(config)
                             onStartWorkout(config)
                         },
-                        onWorkoutComplete: onWorkoutComplete,
                         onCancel: {
                             showingConfiguration = false
                             selectedConfiguration = nil
@@ -437,7 +433,6 @@ struct TimerSelectionView_Previews: PreviewProvider {
         var body: some View {
             TimerSelectionView(
                 onNavigateToHistory: { },
-                onWorkoutComplete: { _ in },
                 onStartWorkout: { _ in }
             )
         }
@@ -445,7 +440,7 @@ struct TimerSelectionView_Previews: PreviewProvider {
 }
 #endif
 
-// Shared by the home cards, setup, live workouts, and results.
+// Accent colors for the home cards and active timers.
 extension TimerType {
     var workoutAccent: Color {
         switch self {
