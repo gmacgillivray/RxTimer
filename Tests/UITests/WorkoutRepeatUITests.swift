@@ -6,6 +6,35 @@ final class WorkoutRepeatUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    func testHomeCardsAdaptAfterRotation() {
+        let app = XCUIApplication()
+        defer { XCUIDevice.shared.orientation = .portrait }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        app.launch()
+        let titles = ["FOR TIME", "AMRAP", "EMOM"].map { app.staticTexts[$0].firstMatch }
+        XCTAssertTrue(titles[0].waitForExistence(timeout: 8))
+        for orientation in [UIDeviceOrientation.landscapeLeft, .portrait, .landscapeRight] {
+            XCUIDevice.shared.orientation = orientation
+            let wide = orientation.isLandscape
+            expectation(for: NSPredicate { _, _ in
+                (app.frame.width > app.frame.height) == wide
+            }, evaluatedWith: app)
+            waitForExpectations(timeout: 5)
+            XCTAssertFalse(app.staticTexts["Tap to configure a timer"].exists)
+            for title in titles {
+                XCTAssertTrue(title.isHittable)
+                XCTAssertLessThan(title.frame.height, 40, "Workout names should occupy one line")
+            }
+            // Three 305-point cards, two gaps and both outer margins.
+            if app.frame.width >= 1023 {
+                XCTAssertEqual(titles[0].frame.midY, titles[2].frame.midY, accuracy: 2)
+            } else {
+                XCTAssertGreaterThan(titles[2].frame.midY, titles[0].frame.midY)
+            }
+            attachScreenshot("Home-\(orientation.rawValue)")
+        }
+    }
+
     func testRepeatTwiceStartsFreshSessions() {
         let app = XCUIApplication()
         // Start from the default one-set configuration regardless of earlier workouts.
