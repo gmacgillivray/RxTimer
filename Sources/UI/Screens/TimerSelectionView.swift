@@ -52,7 +52,7 @@ struct TimerSelectionView: View {
 
                 ScrollView {
                     contentLayout
-                        .padding(horizontalPadding)
+                        .padding(isCompactWidth ? 20 : 36)
                 }
 
                 // Hidden NavigationLinks for programmatic navigation
@@ -161,7 +161,7 @@ struct TimerSelectionView: View {
 
             // Timer cards in grid
             LazyVGrid(
-                columns: gridColumns,
+                columns: [GridItem(.adaptive(minimum: 305, maximum: 510), spacing: 18)],
                 spacing: 24
             ) {
                 ForEach(TimerType.allCases, id: \.self) { timerType in
@@ -201,13 +201,6 @@ struct TimerSelectionView: View {
                 ))
                 .foregroundColor(.white)
                 .accessibilityAddTraits(.isHeader)
-
-            Text("Tap to configure a timer")
-                .font(.system(
-                    size: isCompactWidth ? 16 : 19, // P2: Scale subtitle too
-                    weight: .medium
-                ))
-                .foregroundColor(.white.opacity(0.6))
 
             if let onQuickStart, let configuration = quickStartConfiguration {
                 Button(action: onQuickStart) {
@@ -377,35 +370,6 @@ struct TimerSelectionView: View {
 
     private var isCompactWidth: Bool {
         horizontalSizeClass == .compact
-    }
-
-    /// P2: Detect large iPads (11" and 12.9") vs iPad mini
-    private var isLargeIpad: Bool {
-        !isCompactWidth && UIScreen.main.bounds.width > 900
-    }
-
-    /// P1: Responsive padding that scales with screen width on iPad
-    private var horizontalPadding: CGFloat {
-        if isCompactWidth {
-            return 20
-        } else {
-            // iPad: Scale padding with screen width
-            // 11" iPad (~834pt): ~67pt
-            // 12.9" iPad (~1024pt): ~82pt
-            // Max: 120pt for very large displays
-            return max(60, min(120, UIScreen.main.bounds.width * 0.08))
-        }
-    }
-
-    /// P2: Adaptive grid columns - 3 for large iPads, 2 for iPad mini
-    private var gridColumns: [GridItem] {
-        if isLargeIpad {
-            // iPad 11" and 12.9": 3 columns for visual balance
-            return Array(repeating: GridItem(.flexible(), spacing: 24), count: 3)
-        } else {
-            // iPad mini: 2 columns (fallback for small tablets ~810pt)
-            return Array(repeating: GridItem(.flexible(), spacing: 24), count: 2)
-        }
     }
 
     private func timerIcon(for timerType: TimerType) -> String {

@@ -75,3 +75,7 @@ Keep Rounds Logged centred against the full screen in Clock and Performance. Equ
 RoundTracker reserves space for planned sets. Show selectors for recorded sets, including those with no rounds, and hide the selector for a single recorded set. Keep workout totals independent of the selection. Compute the average from completed splits, since the last logged round can precede the end of work. Start each set with no prior split.
 
 For EMOM, count full intervals separately in each set. Show partial time in that set's bar. Time elapsed cannot tell us whether the athlete completed the prescribed movements.
+
+### Home screen rotation
+
+Let the grid choose its column count from the width SwiftUI offers it. Reading UIScreen.main.bounds in the home view left the initial column count in place after rotation. Rehearse a landscape launch, rotate to portrait, then rotate to the other landscape orientation. Check all three titles and the descriptions beneath them.

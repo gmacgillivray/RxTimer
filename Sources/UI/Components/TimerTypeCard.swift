@@ -34,7 +34,40 @@ struct TimerTypeCard: View {
 
     // MARK: - Header Section
 
+    @ViewBuilder
     private var cardHeader: some View {
+        if horizontalSizeClass == .compact {
+            compactHeader
+        } else {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 14) {
+                    Image(systemName: iconName)
+                        .font(.system(size: 25, weight: .semibold))
+                        .foregroundColor(iconColor)
+                        .frame(width: 54, height: 54)
+                        .background(iconColor.opacity(0.15), in: Circle())
+                        .accessibilityHidden(true)
+
+                    Text(timerType.displayName.uppercased())
+                        .font(.system(size: 26, weight: .bold, design: .rounded))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .layoutPriority(1)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                Text(useCase)
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundColor(.white.opacity(0.72))
+                    .multilineTextAlignment(.leading)
+                    .frame(minHeight: 40, alignment: .topLeading)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(20)
+        }
+    }
+
+    private var compactHeader: some View {
         HStack(alignment: .center, spacing: 16) {
             // Icon
             ZStack {
