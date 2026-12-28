@@ -514,6 +514,8 @@ extension StateRestorationTests {
         XCTAssertEqual(old.id, previous)
         XCTAssertEqual(old.totalDurationSeconds, 75)
         XCTAssertTrue(old.setDurationDetails.isEmpty)
+        XCTAssertNil(old.savedSummary)
+        XCTAssertNil(old.repeatConfiguration)
         let config = TimerConfiguration(timerType: .amrap, durationSeconds: 30, numSets: 3, restDurationSeconds: 10)
         var clock = Date()
         let engine = TimerEngine(configuration: config, restoredState: nil, now: { clock })
@@ -543,6 +545,13 @@ extension StateRestorationTests {
         XCTAssertEqual(saved.totalDurationSeconds, 89)
         XCTAssertEqual(saved.setDurationDetails, result.setDurations)
         XCTAssertEqual(saved.setDurationDetails.map(\.restTime), [4, 10, 0])
+        let summary = try XCTUnwrap(saved.savedSummary)
+        XCTAssertEqual(summary.id, result.id)
+        XCTAssertEqual(summary.configuration, config)
+        XCTAssertEqual(summary.duration, result.duration)
+        XCTAssertEqual(summary.loggedRounds, 1)
+        XCTAssertEqual(summary.roundSplits, result.roundSplits)
+        XCTAssertEqual(summary.setDurations, result.setDurations)
         XCTAssertEqual(saved.roundSplitSets.map(\.count), [1, 0, 0])
     }
 }
@@ -579,5 +588,30 @@ extension StateRestorationTests {
         XCTAssertEqual(result.duration, 70)
         XCTAssertEqual(result.setDurations.map(\.restTime), [10])
         XCTAssertEqual(store.fetchAllWorkouts().map(\.id), [result.id])
+    }
+}
+
+extension StateRestorationTests {
+    func testHistoryReopensOriginalConfigurationsAndCountsOnlyRecordedIntervals() throws {
+        let store = PersistenceController(inMemory: true)
+        for config in [
+            TimerConfiguration(timerType: .forTime),
+            TimerConfiguration(timerType: .forTime, timeCapSeconds: 900),
+            TimerConfiguration(timerType: .emom, numIntervals: 20, intervalDurationSeconds: 45,
+                               numSets: 3, restDurationSeconds: 60)
+        ] {
+            var state = WorkoutState(configuration: config, elapsedSeconds: 110)
+            let set = SetDuration(setNumber: 1, workingTime: 110, restTime: 0)
+            let rounds = Array(repeating: [RoundSplitData](), count: config.numSets)
+            state.progress = WorkoutProgress(completedRoundSplits: rounds, currentSetRounds: [],
+                                             setDurations: [set], restElapsed: nil)
+            XCTAssertTrue(store.saveWorkout(state, wasCompleted: false, roundSplits: rounds))
+            let record = try XCTUnwrap(store.fetchAllWorkouts().first { $0.id == state.id })
+            let summary = try XCTUnwrap(record.savedSummary)
+            XCTAssertEqual(summary.configuration, config)
+            XCTAssertEqual(summary.recordedSets, [1])
+            XCTAssertEqual(summary.elapsedIntervals, config.timerType == .emom ? 2 : 0)
+            XCTAssertFalse(summary.wasCompleted)
+        }
     }
 }

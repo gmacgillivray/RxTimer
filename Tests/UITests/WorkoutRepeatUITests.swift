@@ -447,3 +447,32 @@ extension WorkoutRepeatUITests {
         }
     }
 }
+
+extension WorkoutRepeatUITests {
+    func testRepeatFromHistoryOpensConfiguration() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-LastUsedConfig.FT", "default"]
+        XCUIDevice.shared.orientation = .portrait
+        defer { XCUIDevice.shared.orientation = .portrait }
+        app.launch()
+        startForTime(in: app)
+        endWorkout(in: app)
+        finishAndReturnHome(in: app)
+        app.buttons["Workout History"].tap()
+        let filter = app.buttons["For Time"]
+        XCTAssertTrue(filter.waitForExistence(timeout: 5))
+        filter.tap()
+        let row = app.buttons["historyRow-FT"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(app.buttons["Return to history"].waitForExistence(timeout: 5))
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let repeatButton = app.buttons["Repeat workout"]
+        XCTAssertTrue(repeatButton.waitForExistence(timeout: 5))
+        repeatButton.tap()
+        XCTAssertTrue(app.buttons["Start Workout"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Pause workout"].exists)
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(app.buttons["Workout History"].waitForExistence(timeout: 5))
+    }
+}

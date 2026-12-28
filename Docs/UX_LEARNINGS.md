@@ -79,3 +79,9 @@ For EMOM, count full intervals separately in each set. Show partial time in that
 ### Home screen rotation
 
 Let the grid choose its column count from the width SwiftUI offers it. Reading UIScreen.main.bounds in the home view left the initial column count in place after rotation. Rehearse a landscape launch, rotate to portrait, then rotate to the other landscape orientation. Check all three titles and the descriptions beneath them.
+
+### Browsing saved workouts
+
+Use the recorded configuration for History → Repeat, including the original number of planned sets. Open the configuration screen before starting. A saved result may have fewer recorded sets than planned. Full intervals require the original interval length and actual work in each set. Keep elapsed-only history readable when that timing is unavailable.
+
+Use the Core Data object ID to keep selection stable across layout changes. Keep selection separate from the automatic first-row preview so rotating an untouched list does not push a portrait detail screen.
