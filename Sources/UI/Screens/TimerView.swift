@@ -459,6 +459,7 @@ struct TimerView: View {
         let hasRounds = viewModel.timerType != .emom
         let compact = canvas.width < 600
         let showCounter = hasRounds || (isLandscape && !performance)
+        let centerCounter = !compact && showCounter
         return VStack(spacing: 0) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 0) {
@@ -470,12 +471,15 @@ struct TimerView: View {
                     }
                 }
                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-                if !compact && showCounter {
+                // Equal flexible sides keep the middle independent of the details label.
+                if centerCounter {
                     counter
+                } else if viewModel.numSets > 1 {
+                    setIndicator
                 }
                 HStack(spacing: 10) {
-                    if viewModel.numSets > 1 {
-                        Text("SET \(viewModel.currentSet) / \(viewModel.numSets)")
+                    if centerCounter && viewModel.numSets > 1 {
+                        setIndicator
                     }
                     Button {
                         performance.toggle()
@@ -491,12 +495,15 @@ struct TimerView: View {
                     .accessibilityValue(performance ? "Performance view" : "Clock view")
                     .layoutPriority(1)
                 }
-                .frame(minWidth: 0, maxWidth: compact ? nil : .infinity, alignment: .trailing)
-                .layoutPriority(compact ? 1 : 0)
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing)
             }
             if compact && showCounter { counter }
         }
         .font(.system(size: 17 * timerScale, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
+    }
+
+    private var setIndicator: some View {
+        Text("SET \(viewModel.currentSet) / \(viewModel.numSets)")
     }
 
     private var counter: some View {
