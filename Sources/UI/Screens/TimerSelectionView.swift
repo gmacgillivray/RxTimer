@@ -59,8 +59,13 @@ struct TimerSelectionView: View {
                 navigationLinks
             }
             .navigationTitle("RxTimer")
-            .navigationBarTitleDisplayMode(.large)
+            .navigationBarTitleDisplayMode(isCompactWidth ? .inline : .large)
             .toolbar {
+                if isCompactWidth {
+                    ToolbarItem(placement: .principal) {
+                        Text("RxTimer").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                    }
+                }
                 ToolbarItem(placement: .navigationBarLeading) {
                     settingsButton
                 }
@@ -125,7 +130,7 @@ struct TimerSelectionView: View {
     // MARK: - iPhone Layout (Vertical Stack)
 
     private var iphoneLayout: some View {
-        VStack(spacing: 24) {
+        VStack(spacing: 18) {
             // Header text
             headerSection
 
@@ -136,6 +141,7 @@ struct TimerSelectionView: View {
                     TimerTypeCard(
                         timerType: timerType,
                         configuration: configuration,
+                        hasQuickStart: hasQuickStart,
                         onTap: {
                             selectedConfiguration = configuration
                             showingConfiguration = true
@@ -196,8 +202,12 @@ struct TimerSelectionView: View {
 
     // MARK: - Header Section
 
+    private var hasQuickStart: Bool {
+        quickStartConfiguration != nil && onQuickStart != nil
+    }
+
     private var headerSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: isCompactWidth ? 16 : 8) {
             Text("Select Timer")
                 .font(.system(
                     size: isCompactWidth ? 32 : 44, // P2: Larger on iPad
@@ -208,20 +218,47 @@ struct TimerSelectionView: View {
                 .accessibilityAddTraits(.isHeader)
 
             if let onQuickStart, let configuration = quickStartConfiguration {
-                Button(action: onQuickStart) {
-                    Label("Start last workout", systemImage: "play.fill")
-                        .font(.headline)
-                        .frame(minHeight: 44)
-                }
-                .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier("startLastWorkout")
-                .accessibilityValue("\(configuration.timerType.displayName), \(configuration.workoutDetails(spoken: true))")
+                if isCompactWidth {
+                    Button(action: onQuickStart) {
+                        HStack(spacing: 13) {
+                            Image(systemName: "play.fill")
+                                .foregroundColor(.white)
+                                .frame(width: 38, height: 38)
+                                .background(Color.black, in: Circle())
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Start Last Workout").font(.headline)
+                                Text("\(configuration.timerType.displayName) · \(configuration.workoutDetails())")
+                                    .font(.subheadline)
+                                    .foregroundColor(.black.opacity(0.7))
+                            }
+                        }
+                        .multilineTextAlignment(.leading)
+                        .foregroundColor(.black)
+                        .padding(.horizontal, 17)
+                        .padding(.vertical, 13)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(white: 0.95), in: RoundedRectangle(cornerRadius: 18))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("startLastWorkout")
+                    .accessibilityLabel("Start last workout")
+                    .accessibilityValue("\(configuration.timerType.displayName), \(configuration.workoutDetails(spoken: true))")
+                } else {
+                    Button(action: onQuickStart) {
+                        Label("Start last workout", systemImage: "play.fill")
+                            .font(.headline)
+                            .frame(minHeight: 44)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("startLastWorkout")
+                    .accessibilityValue("\(configuration.timerType.displayName), \(configuration.workoutDetails(spoken: true))")
 
-                Text("\(configuration.timerType.displayName) · \(configuration.workoutDetails())")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityHidden(true)
+                    Text("\(configuration.timerType.displayName) · \(configuration.workoutDetails())")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityHidden(true)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

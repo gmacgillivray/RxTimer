@@ -481,15 +481,18 @@ struct TimerView: View {
                         performance.toggle()
                         SettingsManager.shared.setPerformance(performance, forWorkout: viewModel.workoutID)
                     } label: {
-                        Image(systemName: performance ? "clock" : "chart.bar.fill")
-                            .font(.system(size: 21 * timerScale))
-                            .frame(width: 46 * timerScale, height: 46 * timerScale)
-                            .background(.white.opacity(0.1), in: Circle())
+                        Label(performance ? "Hide details" : "Show details", systemImage: "chart.bar.fill")
+                            .font(.system(size: 15 * timerScale, weight: .semibold))
+                            .padding(.horizontal, 10)
+                            .frame(minHeight: max(44, 46 * timerScale))
+                            .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
                     }
                     .foregroundColor(accentColorForTimerType)
-                    .accessibilityLabel(performance ? "Switch to Clock" : "Switch to Performance")
+                    .accessibilityValue(performance ? "Performance view" : "Clock view")
+                    .layoutPriority(1)
                 }
-                .frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing)
+                .frame(minWidth: 0, maxWidth: compact ? nil : .infinity, alignment: .trailing)
+                .layoutPriority(compact ? 1 : 0)
             }
             if compact && showCounter { counter }
         }
