@@ -51,7 +51,7 @@ final class WorkoutRepeatUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Finish Workout"].waitForExistence(timeout: 3))
         for _ in 0..<2 {
             endWorkout(in: app)
-            XCTAssertFalse(app.buttons["Set 1, 0 rounds"].exists)
+            XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Set 1, ")).firstMatch.exists)
             app.buttons["Repeat this workout"].tap()
             skipCountdown(in: app)
         }
@@ -159,11 +159,11 @@ final class WorkoutRepeatUITests: XCTestCase {
 
         XCUIDevice.shared.orientation = .landscapeLeft
         endWorkout(in: app)
-        let firstSet = app.buttons["Set 1, 1 round"]
-        let secondSet = app.buttons["Set 2, 0 rounds"]
+        let firstSet = app.buttons["Set 1, 2 rounds"]
+        let secondSet = app.buttons["Set 2, 1 round"]
         XCTAssertTrue(firstSet.isSelected)
         secondSet.tap()
-        XCTAssertTrue(app.staticTexts["No rounds logged"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.staticTexts["No rounds logged"].exists)
         XCTAssertTrue(secondSet.isSelected)
         XCUIDevice.shared.orientation = .portrait
         XCTAssertTrue(secondSet.isSelected)
@@ -271,13 +271,10 @@ extension WorkoutRepeatUITests {
             XCTAssertTrue(entry.waitForExistence(timeout: 8))
             entry.tap()
             if capped {
-                let cap = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Time Cap")).firstMatch
+                let cap = app.buttons["Time cap"]
                 XCTAssertTrue(cap.waitForExistence(timeout: 4))
                 cap.tap()
-                let toggle = app.switches["No Time Cap"].firstMatch
-                XCTAssertTrue(toggle.waitForExistence(timeout: 4))
-                toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-                cap.tap()
+                XCTAssertTrue(app.buttons["Cap per set"].exists)
             }
             app.buttons["Start Workout"].tap()
             skipCountdown(in: app)
@@ -527,5 +524,64 @@ extension WorkoutRepeatUITests {
         set(haptics, original.haptics)
         if performance { app.buttons["Performance"].tap() }
         app.buttons["Close settings"].tap()
+    }
+}
+
+extension WorkoutRepeatUITests {
+    func testConfigureTimerControls() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-LastUsedConfig.FT", "default", "-LastUsedConfig.EMOM", "default",
+                                "-LastUsedConfig.AMRAP", "default"]
+        XCUIDevice.shared.orientation = .portrait
+        app.launch()
+        let start = app.buttons["Start Workout"]
+        let rest = app.buttons["Rest between sets"]
+        func open(_ title: String) {
+            let card = app.staticTexts[title].firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 6))
+            card.tap()
+            XCTAssertTrue(start.waitForExistence(timeout: 5))
+        }
+
+        open("AMRAP")
+        XCTAssertFalse(rest.exists)
+        app.buttons["20 min"].tap()
+        XCTAssertEqual(app.buttons["Time per set"].value as? String, "20:00")
+        app.buttons["Increase Sets"].tap()
+        app.buttons["30 sec"].tap()
+        XCTAssertEqual(rest.value as? String, "00:30")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '40:30'")).firstMatch.exists)
+        app.buttons["None"].tap()
+        XCTAssertEqual(rest.value as? String, "00:00")
+        app.buttons["Decrease Sets"].tap()
+        XCTAssertFalse(rest.exists)
+        app.buttons["Cancel"].tap()
+
+        open("FOR TIME")
+        XCTAssertFalse(app.buttons["Cap per set"].exists)
+        app.buttons["Time cap"].tap()
+        let cap = app.buttons["Cap per set"]
+        cap.tap()
+        let minutes = app.pickerWheels.element(boundBy: 0)
+        XCTAssertTrue(minutes.waitForExistence(timeout: 4))
+        minutes.adjust(toPickerWheelValue: "15 min")
+        XCTAssertTrue(start.isHittable)
+        app.buttons["No cap"].tap()
+        app.buttons["Time cap"].tap()
+        XCTAssertEqual(cap.value as? String, "15:00")
+        app.buttons["Cancel"].tap()
+
+        open("EMOM")
+        app.buttons["Increase Intervals per set"].tap()
+        let interval = app.buttons["Interval length"]
+        interval.tap()
+        XCTAssertTrue(minutes.waitForExistence(timeout: 4))
+        minutes.adjust(toPickerWheelValue: "0 min")
+        XCTAssertFalse(start.isEnabled)
+        app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: "30 sec")
+        XCTAssertTrue(start.isEnabled)
+        XCTAssertEqual(interval.value as? String, "00:30")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '05:30'")).firstMatch.exists)
+        app.buttons["Cancel"].tap()
     }
 }

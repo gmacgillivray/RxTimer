@@ -4,6 +4,27 @@ import UIKit
 @testable import WorkoutTimer
 
 final class TimerViewModelTests: XCTestCase {
+    func testManualFinishClosesOnlyActiveRoundAtTapTime() throws {
+        for config in [TimerConfiguration(timerType: .forTime),
+                       TimerConfiguration(timerType: .amrap, durationSeconds: 60),
+                       TimerConfiguration(timerType: .emom, numIntervals: 3, intervalDurationSeconds: 20)] {
+            let workout = FinishHarness(configuration: config)
+            workout.startAfterCountdown()
+            workout.advance(by: 8)
+            workout.timer.requestManualFinish()
+            workout.advance(by: 2)
+            workout.timer.undoManualFinish()
+            XCTAssertEqual(workout.timer.roundCount, 0)
+            workout.timer.pauseTapped()
+            workout.advance(by: 4)
+            workout.timer.requestManualFinish(endEntireWorkout: true)
+            workout.advance(by: 5)
+            let result = try XCTUnwrap(workout.timer.result)
+            XCTAssertEqual(result.roundSplits.flatMap { $0.map(\.splitTime) }, config.timerType == .emom ? [] : [10])
+        }
+    }
+
+
 
     var viewModel: TimerViewModel!
     var configuration: TimerConfiguration!

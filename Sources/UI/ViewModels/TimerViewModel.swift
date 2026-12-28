@@ -525,11 +525,13 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
             audioCoordinator.handleEvent(event, workoutCompleted: engine.completion == .completed)
             announceEventForVoiceOver(event)
         }
+    }
 
-        // Handle set completion
-        if event == .setComplete {
-            roundTracker.saveCurrentSetRounds(currentSet: currentSet)
-        }
+    func timerDidFinishManualWork(set: Int, elapsed: TimeInterval, at date: Date) {
+        guard timerType != .emom else { return }
+        roundTracker.completeFinalRound(currentElapsed: elapsed, currentSet: set, at: date)
+        roundCount = roundTracker.roundCount
+        lastRoundSplitTime = roundTracker.lastRoundSplitTime
     }
 
     func timerDidChangeState(_ newState: TimerState) {

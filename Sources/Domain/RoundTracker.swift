@@ -29,7 +29,7 @@ final class RoundTracker {
 
     /// Complete the current round and return the round split data
     @discardableResult
-    func completeRound(currentElapsed: TimeInterval) -> RoundSplitData {
+    func completeRound(currentElapsed: TimeInterval, at date: Date = Date()) -> RoundSplitData {
         let splitTime = currentElapsed - lastRoundCompletionTime
         let roundNumber = roundCount + 1
 
@@ -37,7 +37,7 @@ final class RoundTracker {
             roundNumber: roundNumber,
             splitTime: splitTime,
             cumulativeTime: currentElapsed,
-            timestamp: Date()
+            timestamp: date
         )
 
         currentSetRounds.append(roundSplit)
@@ -49,24 +49,13 @@ final class RoundTracker {
     }
 
     /// Complete the final round (e.g., when workout finishes) if meaningful time has elapsed
-    func completeFinalRound(currentElapsed: TimeInterval, currentSet: Int) {
-        let splitTime = currentElapsed - lastRoundCompletionTime
-
-        if splitTime > 0.1 {
-            let roundNumber = roundCount + 1
-            let roundSplit = RoundSplitData(
-                roundNumber: roundNumber,
-                splitTime: splitTime,
-                cumulativeTime: currentElapsed,
-                timestamp: Date()
-            )
-            currentSetRounds.append(roundSplit)
+    func completeFinalRound(currentElapsed: TimeInterval, currentSet: Int, at date: Date = Date()) {
+        // Suppress a near-simultaneous Log Round and Finish tap.
+        let minimumSplit = currentSetRounds.isEmpty ? 0.0 : 0.1
+        if currentElapsed - lastRoundCompletionTime > minimumSplit {
+            completeRound(currentElapsed: currentElapsed, at: date)
         }
-
-        // Save current set rounds
-        if currentSet > 0 && currentSet <= allRoundSplits.count {
-            allRoundSplits[currentSet - 1] = currentSetRounds
-        }
+        saveCurrentSetRounds(currentSet: currentSet)
     }
 
     /// Save current set rounds when a set completes

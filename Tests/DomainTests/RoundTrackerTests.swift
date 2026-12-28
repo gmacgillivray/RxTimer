@@ -112,7 +112,8 @@ final class RoundTrackerTests: XCTestCase {
 
         tracker.completeFinalRound(currentElapsed: 15.0, currentSet: 1)
 
-        // Should have saved to allRoundSplits
+        tracker.completeFinalRound(currentElapsed: 15.0, currentSet: 1)
+        XCTAssertEqual(tracker.roundCount, 2)
         XCTAssertEqual(tracker.allRoundSplits[0].count, 2)
         XCTAssertEqual(tracker.allRoundSplits[0].last?.splitTime ?? 0, 5.0, accuracy: 0.001)
     }

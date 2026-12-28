@@ -5,9 +5,6 @@ struct MainContainerView: View {
     @State private var navState: AppNavigationState = .home
     @StateObject private var lastWorkout = LastWorkoutStore()
 
-    // Transient data carried between navigation states
-    @State private var pendingWorkoutSummary: WorkoutSummaryData?
-
     @State private var historyConfiguration: TimerConfiguration?
 
     // State restoration prompt
@@ -18,9 +15,6 @@ struct MainContainerView: View {
         TimerSelectionView(
             onNavigateToHistory: {
                 navState = .history
-            },
-            onWorkoutComplete: { summary in
-                pendingWorkoutSummary = summary
             },
             onStartWorkout: startWorkout,
             quickStartConfiguration: lastWorkout.configuration,
@@ -46,19 +40,6 @@ struct MainContainerView: View {
                 )
                 .id(startedTimer.map(ObjectIdentifier.init))
             }
-        }
-        // Workout completion summary (from config views)
-        .fullScreenCover(item: $pendingWorkoutSummary) { summary in
-            WorkoutSummaryView(
-                data: summary,
-                onDismiss: {
-                    pendingWorkoutSummary = nil
-                },
-                onRepeat: {
-                    pendingWorkoutSummary = nil
-                    startWorkout(summary.configuration)
-                }
-            )
         }
         // History full screen
         .fullScreenCover(isPresented: Binding(

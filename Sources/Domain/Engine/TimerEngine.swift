@@ -3,9 +3,14 @@ import QuartzCore
 import Combine
 
 public protocol TimerEngineDelegate: AnyObject {
+    func timerDidFinishManualWork(set: Int, elapsed: TimeInterval, at date: Date)
     func timerDidTick(elapsed: TimeInterval, remaining: TimeInterval?)
     func timerDidEmit(event: TimerEvent)
     func timerDidChangeState(_ state: TimerState)
+}
+
+public extension TimerEngineDelegate {
+    func timerDidFinishManualWork(set: Int, elapsed: TimeInterval, at date: Date) {}
 }
 
 // MARK: - Set Duration Tracking
@@ -173,6 +178,7 @@ public final class TimerEngine {
                 recordRestTime(rest)
                 isRestPaused = false
             } else {
+                delegate?.timerDidFinishManualWork(set: pending.set, elapsed: pending.elapsed, at: pending.date)
                 recordCompletedSet(workingTime: pending.elapsed, restTime: 0, endedEarly: pending.early ? true : nil)
             }
             accumulated = 0
@@ -340,11 +346,12 @@ public final class TimerEngine {
         if let restElapsed = restElapsedForRecovery {
             recordRestTime(restElapsed)
             isRestPaused = false
-        }
-
-        // Accumulate any remaining time if we're currently running
-        if state == .running, let startTime = startWallTime {
-            accumulated += now().timeIntervalSince(startTime)
+        } else if state == .running || state == .paused {
+            let timestamp = now()
+            if state == .running, let startTime = startWallTime {
+                accumulated += timestamp.timeIntervalSince(startTime)
+            }
+            delegate?.timerDidFinishManualWork(set: currentSet, elapsed: accumulated, at: timestamp)
         }
 
         endWorkout(.endedEarly)
@@ -359,6 +366,7 @@ public final class TimerEngine {
         currentSetWorkingTime = workingTime
         accumulated = 0
         if isManual {
+            delegate?.timerDidFinishManualWork(set: currentSet, elapsed: workingTime, at: timestamp)
             delegate?.timerDidEmit(event: .setComplete)
         }
 
