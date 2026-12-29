@@ -265,8 +265,15 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
         throttler.resetAll()
     }
 
+    var canEndEarly: Bool {
+        currentSet < numSets && (state == .running || state == .resting)
+    }
+
     func requestManualFinish(endEntireWorkout: Bool = false) {
-        guard engine.pendingTransition == nil, state == .running || state == .paused else { return }
+        // An explicit End Early accepts the preceding set, just like Skip Rest or Pause.
+        if endEntireWorkout && canEndEarly { engine.acceptSetTransition() }
+        guard engine.pendingTransition == nil,
+              state == .running || state == .paused || (endEntireWorkout && state == .resting) else { return }
         saveState()
         checkpoint = workoutState
         guard engine.requestFinish(endEntireWorkout: endEntireWorkout) else {
