@@ -4,6 +4,49 @@ import UIKit
 @testable import WorkoutTimer
 
 final class TimerViewModelTests: XCTestCase {
+    func testConfirmWorkoutRejectsDoubleTapAndSavesOriginalFinishOnce() throws {
+        for paused in [false, true] {
+            let workout = FinishHarness(configuration: .init(timerType: .forTime))
+            workout.startAfterCountdown()
+            workout.advance(by: 12)
+            let timer = workout.timer
+            if paused { timer.pauseTapped() }
+            timer.requestManualFinish(endEntireWorkout: paused)
+            timer.confirmWorkout()
+            workout.advance(by: 0.649)
+            XCTAssertFalse(timer.canConfirmWorkout)
+            timer.confirmWorkout()
+            XCTAssertNil(timer.result)
+            workout.advance(by: 0.002)
+            XCTAssertTrue(timer.canConfirmWorkout)
+            timer.confirmWorkout()
+            XCTAssertEqual(timer.state, .finished)
+            timer.confirmWorkout()
+            timer.undoManualFinish()
+            workout.advance(by: 5)
+            try workout.checkResult(completed: !paused, duration: 12, firstSplit: 12)
+        }
+    }
+
+    func testFinishGuardAllowsImmediateUndoAndDoesNotConfirmASet() {
+        let workout = FinishHarness(configuration: .init(timerType: .forTime, numSets: 2, restDurationSeconds: 30))
+        workout.startAfterCountdown()
+        workout.advance(by: 10)
+        let timer = workout.timer
+        timer.requestManualFinish()
+        workout.advance(by: 1)
+        XCTAssertFalse(timer.canConfirmWorkout)
+        timer.confirmWorkout()
+        XCTAssertEqual(timer.state, .resting)
+        timer.undoManualFinish()
+        timer.pauseTapped()
+        timer.requestManualFinish(endEntireWorkout: true)
+        timer.undoManualFinish()
+        XCTAssertEqual(timer.state, .paused)
+        XCTAssertNil(timer.manualTransition)
+        XCTAssertNil(timer.result)
+    }
+
     func testManualFinishClosesOnlyActiveRoundAtTapTime() throws {
         for config in [TimerConfiguration(timerType: .forTime),
                        TimerConfiguration(timerType: .amrap, durationSeconds: 60),

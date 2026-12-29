@@ -70,7 +70,7 @@ public final class TimerEngine {
     private(set) var completion: Completion?
     public weak var delegate: TimerEngineDelegate?
 
-    // An explicit finish freezes work at the tap. Only expiry may publish a final result.
+    // An explicit finish freezes work at the tap. Confirmation and expiry share the same finalization path.
     struct ManualTransition: Codable {
         let timestamp: TimeInterval
         let elapsed: TimeInterval
@@ -83,6 +83,11 @@ public final class TimerEngine {
 
         var date: Date { Date(timeIntervalSinceReferenceDate: timestamp) }
         var deadline: Date { date.addingTimeInterval(5) }
+
+        // The new confirmation button overlaps the original Finish Workout target.
+        func canConfirm(at time: Date) -> Bool {
+            endsWorkout && time >= date.addingTimeInterval(0.65)
+        }
     }
 
     private(set) var pendingTransition: ManualTransition?
@@ -170,8 +175,21 @@ public final class TimerEngine {
         transition.elapsed + (transition.paused ? 0 : timestamp.timeIntervalSince(transition.date))
     }
 
+    var canConfirmWorkout: Bool { pendingTransition?.canConfirm(at: now()) == true }
+
+    func confirmWorkout() {
+        let timestamp = now()
+        guard pendingTransition?.canConfirm(at: timestamp) == true else { return }
+        commitTransition()
+    }
+
     private func resolveTransition(at timestamp: Date) {
         guard let pending = pendingTransition, timestamp >= pending.deadline else { return }
+        commitTransition()
+    }
+
+    private func commitTransition() {
+        guard let pending = pendingTransition else { return }
         pendingTransition = nil
         if pending.endsWorkout {
             if let rest = pending.pausedRest {

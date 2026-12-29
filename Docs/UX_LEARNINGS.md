@@ -48,7 +48,7 @@ Use minute labels only for 60-second EMOM intervals. The main countdown is inter
 
 ### Paused clock and pending finish
 
-TimerEngine uses the paused state for both a user pause and a provisional workout finish. Offer the clock play target and header resume action only during a user pause. Leave the finish reading bright with Undo as its recovery action. Keep the play icon centred on the digits so it covers the separator without hiding the numbers.
+TimerEngine uses the paused state for both a user pause and a provisional workout finish. Offer the clock play target and header resume action only during a user pause. Keep the finish reading bright and return to the pre-finish state when the athlete chooses “Oops, I’m not done”. Keep the play icon centred on the digits so it covers the separator without hiding the numbers.
 
 ### Screen space and expected usage
 
@@ -64,7 +64,11 @@ Group the rest countdown, remaining-rest bar, next set and previous work duratio
 
 Show total work during the Undo window. Read completed working times and the frozen final set from the pending transition. A finish during recovered rest already has that set in the checkpoint. Never append a second copy or include rest in the work clock. Show up to three recent set times and keep the full breakdown in the saved summary.
 
-Both active layouts share the finish screen. Give Undo the full action row. Replay Preview belongs to the mockup. Repeat becomes available in the saved summary after the engine commits the result.
+Both layouts share two equal finish actions. “Oops, I’m not done” is available immediately. “I’m really done” occupies the same area as Finish Workout, so a second tap could otherwise save the workout by mistake. TimerEngine rejects confirmation for the first 650 ms and SwiftUI reflects that guard. Use the original transition timestamp across recovery. Confirmation and automatic expiry commit the same frozen work exactly once. Keep Undo Finish Set and round Undo independent.
+
+### Active timer typography
+
+Use rounded, monospaced digits for the main timer, split times and supporting clocks. Keep action labels in the standard system face. Uncapped For Time can use more width without a ring. In portrait, raise the reserved round area as a unit so feedback never moves the clock. With splits expanded, preserve vertical clearance above the controls.
 
 ### Active timer header
 

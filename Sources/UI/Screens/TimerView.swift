@@ -187,7 +187,7 @@ struct TimerView: View {
 
     private func confirmationTime(_ split: TimeInterval) -> some View {
         Text(TimeFormatter.format(split))
-            .font(.system(size: 30 * timerScale, weight: .semibold)).monospacedDigit()
+            .font(.system(size: 30 * timerScale, weight: .semibold, design: .rounded)).monospacedDigit()
             .accessibilityLabel(TimeFormatter.formatForVoiceOver(split))
     }
 
@@ -195,7 +195,7 @@ struct TimerView: View {
         if let difference = viewModel.latestCompletedRoundDelta {
             let delta = difference.rounded(.towardZero)
             Text(delta == 0 ? "Same time" : "\(Int(abs(delta)))s " + (delta < 0 ? "faster" : "slower"))
-                .font(.system(size: 16 * timerScale, weight: .semibold))
+                .font(.system(size: 16 * timerScale, weight: .semibold, design: .rounded)).monospacedDigit()
                 .foregroundColor(completedRoundDeltaColor(delta))
                 .accessibilityLabel(TimeFormatter.roundComparison(delta, round: viewModel.roundCount))
                 .accessibilityIdentifier("confirmationDelta")
@@ -326,14 +326,49 @@ struct TimerView: View {
                 .lineLimit(1).minimumScaleFactor(0.42)
                 .frame(width: size.width, height: size.height)
             }
-            // The engine freezes the workout clock here, so refresh only the Undo countdown.
-            TimelineView(.periodic(from: .now, by: 0.2)) { _ in
-                transitionUndo
+            // Refresh only the buttons while work time is frozen.
+            TimelineView(.periodic(from: .now, by: 0.1)) { _ in
+                VStack(spacing: 8 * timerScale) {
+                    Text("Summary in \(viewModel.undoSeconds)s")
+                        .font(.system(size: 16 * timerScale, weight: .semibold))
+                        .monospacedDigit().foregroundColor(.white.opacity(0.8))
+                    HStack(spacing: 12 * timerScale) {
+                        finishChoice("Oops, I’m not done", icon: "arrow.uturn.backward", primary: true,
+                                     action: viewModel.undoManualFinish)
+                            .accessibilityHint("Return to the workout in its previous state")
+                        finishChoice("I’m really done", icon: "checkmark", primary: false,
+                                     action: viewModel.confirmWorkout)
+                            .accessibilityHint("Save the workout and show the summary now")
+                            .disabled(!viewModel.canConfirmWorkout)
+                            .opacity(viewModel.canConfirmWorkout ? 1 : 0.55)
+                    }
+                }
             }
         }
         .padding(.horizontal, horizontalSizeClass == .regular ? 28 * timerScale : 12)
         .padding(.top, 14 * timerScale)
         .padding(.bottom, 24 * timerScale)
+    }
+
+    private func finishChoice(_ title: String, icon: String, primary: Bool,
+                              action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 2 * timerScale) {
+                Image(systemName: icon)
+                    .font(.system(size: 18 * timerScale, weight: .bold))
+                Text(title)
+                    .font(.system(size: 18 * timerScale, weight: .bold))
+                    .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
+            }
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, minHeight: max(88, actionHeight))
+            .foregroundColor(primary ? .black : .white)
+            .background(Color(white: primary ? 0.95 : 0.17),
+                        in: RoundedRectangle(cornerRadius: 15 * timerScale))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
     }
 
     private var restPeriodView: some View {
@@ -384,17 +419,13 @@ struct TimerView: View {
         .padding(.bottom, viewModel.timerType == .emom ? 24 * timerScale : 8)
     }
 
-    private var finishUndoTitle: String {
-        viewModel.manualTransition?.endsWorkout == true ? "Undo Finish Workout" : "Undo Finish Set"
-    }
-
     private var finishUndoLabel: some View {
-        let title = "\(finishUndoTitle) · \(viewModel.undoSeconds)s"
+        let title = "Undo Finish Set · \(viewModel.undoSeconds)s"
         return Label(title, systemImage: "arrow.uturn.backward")
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.55)
-            .accessibilityLabel(finishUndoTitle)
+            .accessibilityLabel("Undo Finish Set")
             .accessibilityValue("\(viewModel.undoSeconds) seconds remaining")
     }
 
@@ -450,6 +481,7 @@ struct TimerView: View {
                         if !isLandscape && (performance || viewModel.timerType == .emom) {
                             let fraction: CGFloat = viewModel.timerType == .emom ? (performance ? 0.48 : 0.17) : 0.36
                             metrics.frame(height: size.height * fraction)
+                                .offset(y: viewModel.timerType == .emom || areSplitsExpanded ? 0 : -size.height * 0.065)
                         }
                     }
                 }
@@ -495,7 +527,7 @@ struct TimerView: View {
         .accessibilityValue(viewModel.roundCount == 1 ? "1 round logged" : "\(viewModel.roundCount) rounds logged")
     }
 
-    // The engine also pauses during the five-second finish window. Only Undo applies then.
+    // The engine also pauses during the five-second finish window. The finish choices replace the pause controls then.
     private var canResumeClock: Bool {
         viewModel.state == .paused && viewModel.manualTransition?.endsWorkout != true
     }
@@ -577,8 +609,13 @@ struct TimerView: View {
         let reserveSplit = !performance && viewModel.timerType != .emom
         // Keep the split close to the clock even when there is no ring.
         let faceLimit = canvas.width * (viewModel.progress == nil ? 0.42 : 0.92)
+        // Move the reserved slot, so logging a round never shifts the clock.
+        let raiseSplit = reserveSplit && !isLandscape && !areSplitsExpanded
+        let lift: CGFloat = raiseSplit ? (viewModel.progress == nil ? canvas.height * 0.066 : 16 * timerScale) : 0
+        let clockLift = lift * (viewModel.progress == nil ? 0.5 : 0.45)
         return VStack(spacing: 8 * timerScale) {
             clockFace
+                .offset(y: -clockLift)
                 .frame(maxHeight: reserveSplit ? faceLimit : .infinity)
                 .allowsHitTesting(canResumeClock)
             if reserveSplit {
@@ -595,6 +632,7 @@ struct TimerView: View {
                                 .allowsHitTesting(false)
                         }
                     }
+                    .offset(y: -lift)
             }
         }
         .frame(maxHeight: .infinity)
@@ -605,7 +643,8 @@ struct TimerView: View {
             let size = proxy.size
             let ring = !performance && !isLandscape && viewModel.progress != nil
             let diameter = min(size.width * 0.82, size.height * 0.94)
-            let digits = ring ? diameter * 0.29 : min(size.width * (performance ? 0.33 : isLandscape ? 0.26 : 0.24), size.height * 0.64)
+            let widthFactor: CGFloat = performance ? 0.355 : (isLandscape ? 0.298 : 0.338)
+            let digits = ring ? diameter * 0.313 : min(size.width * widthFactor, size.height * 0.695)
             ZStack {
                 if ring, let fraction = viewModel.progress {
                     Circle().stroke(.white.opacity(0.13), lineWidth: diameter * 0.038)
@@ -647,7 +686,7 @@ struct TimerView: View {
                             .accessibilityIdentifier("timerProgress")
                     }
                 }
-                .frame(width: ring ? diameter * 0.83 : size.width)
+                .frame(width: ring ? diameter * 0.89 : size.width)
             }
             .lineLimit(1).minimumScaleFactor(0.35)
             .frame(width: size.width, height: size.height)
@@ -713,7 +752,7 @@ struct TimerView: View {
     private func metric(_ title: String, _ value: String) -> some View {
         VStack(spacing: 4) {
             Text(title).font(.system(size: 13 * timerScale, weight: .bold)).foregroundColor(.white.opacity(0.78))
-            Text(value).font(.system(size: 32 * timerScale, weight: .semibold)).monospacedDigit()
+            Text(value).font(.system(size: 36 * timerScale, weight: .semibold, design: .rounded)).monospacedDigit()
         }
         .lineLimit(1).minimumScaleFactor(0.4).frame(maxWidth: .infinity)
     }
