@@ -93,3 +93,7 @@ The clock cards illustrate one sample workout. Exclude example times from access
 ### Closing a round
 
 For AMRAP and For Time, Finish Set and Finish Workout close the interval from the last logged split (or set start) to the tap. Ending paused work uses the frozen work time. Ignore a second tap within 0.1 seconds of logging a round. Undo restores the pre-finish splits. Automatic expiry can leave a partial round, so retain only logged splits there. Rest and EMOM never add rounds.
+
+### In-place round feedback
+
+Reserve the last-round slot from the start of an AMRAP or For Time set. Log Round replaces its contents for five seconds, or replaces the comparison panel in Performance. A separate row above the actions moved the iPad portrait clock by about 117 points on the first log. Compare the clock midpoint and height and both action frames before, during and after confirmation. Keep Undo above the pause hit area. The first split has no comparison. New logs restart the window, and pausing or leaving the set clears it.

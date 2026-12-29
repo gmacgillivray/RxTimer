@@ -88,6 +88,60 @@ final class WorkoutRepeatUITests: XCTestCase {
         finishAndReturnHome(in: app)
     }
 
+    func testRoundConfirmationKeepsClockAndActionsInPlace() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-LastUsedConfig.FT", "default", "-com.rxtimer.settings.defaultPerformance", "NO"]
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        app.launch()
+        startForTime(in: app)
+        let round = app.buttons["Tap to complete round 1"]
+        let clock = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Elapsed Time: ")).firstMatch
+        let undo = app.buttons["Undo"]
+        let splitMetric = app.descendants(matching: .any)["lastRoundSplit"]
+        let delta = app.descendants(matching: .any)["confirmationDelta"]
+        let before = clock.frame
+        let logFrame = round.frame
+        let finishFrame = app.buttons["Finish Workout"].frame
+        round.tap()
+        XCTAssertTrue(undo.waitForExistence(timeout: 2))
+        XCTAssertFalse(delta.exists)
+        XCTAssertFalse(splitMetric.exists)
+        XCTAssertEqual(clock.frame.midY, before.midY, accuracy: 1)
+        XCTAssertEqual(clock.frame.height, before.height, accuracy: 1)
+        XCTAssertEqual(app.buttons["Tap to complete round 2"].frame, logFrame)
+        XCTAssertEqual(app.buttons["Finish Workout"].frame, finishFrame)
+        XCTAssertTrue(splitMetric.waitForExistence(timeout: 7))
+        XCTAssertFalse(undo.exists)
+        XCTAssertEqual(clock.frame.midY, before.midY, accuracy: 1)
+        XCTAssertEqual(app.buttons["Finish Workout"].frame, finishFrame)
+        app.buttons["Show details"].tap()
+        XCTAssertGreaterThan(clock.frame.width, app.frame.width * 0.52)
+        attachScreenshot("Landscape round control")
+
+        let nextRound = app.buttons["Tap to complete round 2"]
+        XCUIDevice.shared.orientation = .portrait
+        expectation(for: NSPredicate { _, _ in app.frame.height > app.frame.width && nextRound.frame.midY > clock.frame.midY }, evaluatedWith: nil)
+        waitForExpectations(timeout: 5)
+        XCTAssertGreaterThan(clock.frame.width, app.frame.width * 0.78)
+        XCTAssertTrue(nextRound.isHittable)
+        attachScreenshot("Portrait round control")
+        XCTAssertFalse(app.progressIndicators["timerProgress"].exists)
+        let detailedFrame = clock.frame
+        nextRound.tap()
+        XCTAssertTrue(undo.waitForExistence(timeout: 3))
+        XCTAssertTrue(delta.exists)
+        XCTAssertFalse(app.staticTexts["THIS ROUND"].exists)
+        XCTAssertEqual(clock.frame.midY, detailedFrame.midY, accuracy: 1)
+        XCTAssertEqual(clock.frame.height, detailedFrame.height, accuracy: 1)
+        undo.tap()
+        XCTAssertTrue(app.staticTexts["THIS ROUND"].waitForExistence(timeout: 2))
+        XCTAssertTrue(nextRound.isHittable)
+        XCTAssertEqual(clock.frame.midY, detailedFrame.midY, accuracy: 1)
+        endWorkout(in: app)
+        finishAndReturnHome(in: app)
+    }
+
     func testRoundLayoutAndSkipRestWithSplitsOpen() {
         let app = XCUIApplication()
         // Start from the default one-set configuration regardless of earlier workouts.
