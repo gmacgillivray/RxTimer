@@ -657,3 +657,73 @@ extension StateRestorationTests {
         }
     }
 }
+
+extension StateRestorationTests {
+    func testEndEarlyDuringLiveRestSurvivesReloadAndPreservesSplits() throws {
+        var now = Date()
+        let config = TimerConfiguration(timerType: .forTime, numSets: 3, restDurationSeconds: 30)
+        let store = PersistenceController(inMemory: true)
+        let engine = TimerEngine(configuration: config, restoredState: nil, now: { now })
+        let vm = TimerViewModel(configuration: config, stateManager: stateManager, persistence: store, engine: engine)
+        defer { vm.resetTapped() }
+        vm.startTapped()
+        vm.skipCountdown()
+        XCTAssertTrue(vm.canEndEarly)
+        now.addTimeInterval(10)
+        vm.completeRound()
+        now.addTimeInterval(15)
+        vm.requestManualFinish()
+        XCTAssertTrue(vm.canEndEarly)
+        now.addTimeInterval(2)
+        vm.requestManualFinish(endEntireWorkout: true)
+        XCTAssertFalse(vm.canEndEarly)
+        XCTAssertEqual(vm.pendingFinishSets?.count, 1)
+        engine.suspendDisplayUpdates()
+        let saved = try XCTUnwrap(stateManager.loadState())
+        now.addTimeInterval(2)
+        let recovered = TimerEngine(configuration: config, restoredState: saved, now: { now })
+        let restored = TimerViewModel(configuration: config, restoredState: saved,
+                                      stateManager: stateManager, persistence: store, engine: recovered)
+        defer { restored.resetTapped() }
+        restored.undoManualFinish()
+        XCTAssertEqual(restored.state, .resting)
+        XCTAssertEqual(restored.restTimeText, "00:26")
+        XCTAssertTrue(store.fetchAllWorkouts().isEmpty)
+        restored.requestManualFinish(endEntireWorkout: true)
+        restored.confirmWorkout()
+        XCTAssertNil(restored.result)
+        now.addTimeInterval(5)
+        recovered.tick()
+        restored.confirmWorkout()
+        let summary = try XCTUnwrap(restored.result)
+        XCTAssertFalse(summary.wasCompleted)
+        XCTAssertEqual(summary.duration, 29)
+        XCTAssertEqual(summary.setDurations.map(\.restTime), [4])
+        XCTAssertEqual(summary.loggedRounds, 2)
+        let history = store.fetchAllWorkouts()
+        XCTAssertEqual(history.map(\.id), [summary.id])
+        XCTAssertEqual(history.first?.savedSummary?.roundSplits, summary.roundSplits)
+        XCTAssertEqual(history.first?.totalDurationSeconds, summary.duration)
+    }
+
+    func testEndEarlyUndoAcrossRestDeadlineStartsFinalSetOnTime() {
+        var now = Date()
+        let config = TimerConfiguration(timerType: .forTime, numSets: 2, restDurationSeconds: 30)
+        let engine = TimerEngine(configuration: config, restoredState: nil, now: { now })
+        let vm = TimerViewModel(configuration: config, stateManager: stateManager, engine: engine)
+        defer { vm.resetTapped() }
+        vm.startTapped()
+        vm.skipCountdown()
+        now.addTimeInterval(10)
+        vm.completeSetTapped()
+        now.addTimeInterval(29)
+        vm.requestManualFinish(endEntireWorkout: true)
+        now.addTimeInterval(3)
+        vm.undoManualFinish()
+        XCTAssertEqual(vm.state, .running)
+        XCTAssertEqual(vm.currentSet, 2)
+        XCTAssertFalse(vm.canEndEarly)
+        XCTAssertEqual(vm.getSetDurations().map(\.restTime), [30])
+        XCTAssertEqual(engine.getCurrentElapsed(), 2)
+    }
+}

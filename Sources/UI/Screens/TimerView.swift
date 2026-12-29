@@ -285,10 +285,31 @@ struct TimerView: View {
     }
 
     // MARK: - Rest Period View
+    private var workoutTitle: some View {
+        Label(viewModel.timerTypeDisplayName.uppercased(), systemImage: "timer")
+            .foregroundColor(accentColorForTimerType)
+            .overlay(alignment: .leading) {
+                if viewModel.canEndEarly {
+                    Button {
+                        viewModel.requestManualFinish(endEntireWorkout: true)
+                    } label: {
+                        Text("End Early")
+                            .font(.system(size: 14 * timerScale, weight: .medium))
+                            .foregroundColor(.white.opacity(0.86))
+                            .frame(minWidth: 72, minHeight: 44, alignment: .leading)
+                            .fixedSize()
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Ends the entire workout with five seconds to undo.")
+                    .offset(y: 26 * timerScale)
+                }
+            }
+    }
+
     private var transitionHeader: some View {
         HStack {
-            Label(viewModel.timerTypeDisplayName.uppercased(), systemImage: "timer")
-                .foregroundColor(accentColorForTimerType)
+            workoutTitle
             Spacer()
             Text("SET \(viewModel.currentSet) / \(viewModel.numSets)")
         }
@@ -300,7 +321,7 @@ struct TimerView: View {
         let total = sets.reduce(0) { $0 + $1.workingTime }
         let recent = sets.suffix(3).map { "S\($0.setNumber) " + TimeFormatter.format($0.workingTime) }
         return VStack(spacing: 8) {
-            transitionHeader
+            transitionHeader.zIndex(1)
             GeometryReader { proxy in
                 let size = proxy.size
                 let scale = min(timerScale, size.height / 210)
@@ -374,7 +395,7 @@ struct TimerView: View {
 
     private var restPeriodView: some View {
         VStack(spacing: 8) {
-            transitionHeader
+            transitionHeader.zIndex(1)
             GeometryReader { proxy in
                 let size = proxy.size
                 let scale = min(timerScale, size.height / 245)
@@ -493,7 +514,7 @@ struct TimerView: View {
 
     private var mainTimerView: some View {
         VStack(spacing: 8) {
-            workoutHeader
+            workoutHeader.zIndex(1)
             GeometryReader { geometry in
                 let size = geometry.size
                 if isLandscape && performance {
@@ -565,8 +586,7 @@ struct TimerView: View {
         return VStack(spacing: 0) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Label(viewModel.timerTypeDisplayName.uppercased(), systemImage: "timer")
-                        .foregroundColor(accentColorForTimerType)
+                    workoutTitle
                     if canResumeClock {
                         Button("Tap to resume", action: viewModel.resumeTapped)
                             .font(.system(size: 13 * timerScale, weight: .medium)).foregroundColor(.white.opacity(0.8)).frame(minHeight: 44)

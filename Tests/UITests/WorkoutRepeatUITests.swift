@@ -842,3 +842,35 @@ extension WorkoutRepeatUITests {
         }
     }
 }
+
+extension WorkoutRepeatUITests {
+    func testEndEarlyDuringWorkAndRest() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-LastUsedConfig.FT", "default"]
+        XCUIDevice.shared.orientation = .portrait
+        app.launch()
+        app.staticTexts["FOR TIME"].firstMatch.tap()
+        app.buttons["Increase Sets"].tap()
+        app.buttons["Start Workout"].tap()
+        skipCountdown(in: app)
+
+        let end = app.buttons["End Early"]
+        let undo = app.buttons["Oops, I’m not done"]
+        XCTAssertTrue(end.isHittable)
+        end.tap()
+        XCTAssertTrue(undo.waitForExistence(timeout: 3))
+        undo.tap()
+        app.buttons["Finish Set"].tap()
+        let skip = app.buttons["Skip Rest and Start Next Set"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 3))
+        end.tap()
+        XCTAssertTrue(undo.waitForExistence(timeout: 3))
+        undo.tap()
+        XCTAssertTrue(skip.waitForExistence(timeout: 3))
+        skip.tap()
+        XCTAssertTrue(app.buttons["Finish Workout"].waitForExistence(timeout: 3))
+        XCTAssertFalse(end.exists)
+        endWorkout(in: app)
+        finishAndReturnHome(in: app)
+    }
+}

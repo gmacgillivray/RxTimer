@@ -102,7 +102,7 @@ public final class TimerEngine {
         let set = currentSet
         advance(to: timestamp)
         guard pendingTransition == nil, currentSet == set,
-              state == .running || (state == .paused && endEntireWorkout) else { return false }
+              state == .running || (endEntireWorkout && (state == .paused || state == .resting)) else { return false }
         let elapsed = accumulated + (state == .running ? startWallTime.map { timestamp.timeIntervalSince($0) } ?? 0 : 0)
         let transition = ManualTransition(
             timestamp: timestamp.timeIntervalSinceReferenceDate, elapsed: elapsed,
@@ -155,6 +155,17 @@ public final class TimerEngine {
         completedSetDurations = previous.durations
         currentSet = previous.set
         accumulated = previous.elapsed
+        // Like active work, live rest keeps its original deadline while Undo is available.
+        if let rest = previous.pausedRest, !previous.paused {
+            startWallTime = nil
+            restAccumulated = rest
+            restStartTime = previous.date
+            isRestPaused = false
+            suspendDisplayUpdates()
+            changeState(.resting)
+            reconcileForeground()
+            return true
+        }
         restStartTime = nil
         isRestPaused = previous.pausedRest != nil
         restAccumulated = previous.pausedRest ?? 0
