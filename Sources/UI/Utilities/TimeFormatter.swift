@@ -42,6 +42,13 @@ enum TimeFormatter {
         return "\(abs(delta))s \(direction) than round \(round - 1)"
     }
 
+    static func compactSplitDelta(_ seconds: TimeInterval) -> String {
+        let whole = Int(seconds)
+        guard whole != 0 else { return "Even" }
+        let sign = whole < 0 ? "−" : "+"
+        return sign + (abs(whole) < 60 ? "\(abs(whole))s" : format(abs(seconds)))
+    }
+
     static func formatDelta(_ seconds: TimeInterval) -> String {
         let absSeconds = abs(seconds)
         let totalSeconds = Int(absSeconds)

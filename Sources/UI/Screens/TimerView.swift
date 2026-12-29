@@ -78,6 +78,7 @@ struct TimerView: View {
             if viewModel.timerType != .emom && viewModel.manualTransition?.endsWorkout != true && (viewModel.state == .running || viewModel.state == .paused || viewModel.state == .resting) {
                 LiveSplitsPanel(
                     roundSplitSets: areSplitsExpanded ? viewModel.liveRoundSplitSets : [],
+                    currentSet: viewModel.currentSet,
                     accentColor: accentColorForTimerType,
                     isExpanded: areSplitsExpanded
                 ) {
@@ -612,6 +613,10 @@ struct TimerView: View {
         // Move the reserved slot, so logging a round never shifts the clock.
         let raiseSplit = reserveSplit && !isLandscape && !areSplitsExpanded
         let lift: CGFloat = raiseSplit ? (viewModel.progress == nil ? canvas.height * 0.066 : 16 * timerScale) : 0
+        // Use the open space below an uncapped landscape clock. With a progress
+        // bar, reserve room for the entire stack so the confirmation clears the bar.
+        let wideClock = reserveSplit && isIPadLandscape
+        let landscapeLift: CGFloat = wideClock && viewModel.progress == nil ? 20 * timerScale : 0
         let clockLift = lift * (viewModel.progress == nil ? 0.5 : 0.45)
         return VStack(spacing: 8 * timerScale) {
             clockFace
@@ -632,9 +637,10 @@ struct TimerView: View {
                                 .allowsHitTesting(false)
                         }
                     }
-                    .offset(y: -lift)
+                    .offset(y: -lift - landscapeLift)
             }
         }
+        .padding(.bottom, wideClock && viewModel.progress != nil ? 12 * timerScale : 0)
         .frame(maxHeight: .infinity)
     }
 

@@ -78,86 +78,159 @@ struct PacingStatsView: View {
 /// Completed rounds in the reserved area below the workout controls.
 struct LiveSplitsPanel: View {
     let roundSplitSets: [[RoundSplitData]]
+    let currentSet: Int
     let accentColor: Color
     let isExpanded: Bool
     let onToggle: () -> Void
 
-    private var displayedSets: [(offset: Int, element: [RoundSplitData])] {
-        roundSplitSets.enumerated().reversed().filter { !$0.element.isEmpty }
+    @Environment(\.horizontalSizeClass) private var widthClass
+    @State private var selectedSet: Int?
+
+    private var pad: Bool { widthClass == .regular }
+    private var rowHeight: CGFloat { pad ? 30 : 24 }
+    private var activeIndex: Int { max(0, currentSet - 1) }
+    private var setIndex: Int { min(selectedSet ?? activeIndex, activeIndex) }
+    private var activeRoundCount: Int {
+        roundSplitSets.indices.contains(activeIndex) ? roundSplitSets[activeIndex].count : 0
+    }
+
+    private var rounds: [RoundSplitData] {
+        roundSplitSets.indices.contains(setIndex) ? roundSplitSets[setIndex] : []
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            Button(action: onToggle) {
-                Label("Splits", systemImage: isExpanded ? "chevron.down" : "list.bullet")
-                    .font(.subheadline.weight(.semibold))
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 44)
+            HStack(spacing: 6) {
+                Button(action: onToggle) {
+                    Label("Splits", systemImage: isExpanded ? "chevron.down" : "list.bullet")
+                        .font(.system(size: isExpanded && pad ? 21 : 16, weight: .bold))
+                        .frame(minHeight: 44)
+                }
+                .tint(accentColor)
+                .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
+                if isExpanded {
+                    Spacer(minLength: 2)
+                    if currentSet > 1 { setPicker }
+                }
             }
-            .tint(accentColor)
-            .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
+            .frame(height: pad && isExpanded ? 53 : 44)
 
             if isExpanded {
-                if displayedSets.isEmpty {
-                    Text("No rounds logged")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                if rounds.isEmpty {
+                    Text("No rounds logged").font(.subheadline).foregroundStyle(.secondary)
                         .padding(.bottom, 8)
                 } else {
-                    ScrollView {
-                        VStack(spacing: 8) {
-                            ForEach(displayedSets, id: \.offset) { set in
-                                splitTable(set.element, setNumber: set.offset + 1)
-                            }
-                        }
-                        .padding(.horizontal, 12)
-                    }
-                    .frame(height: 104)
+                    splitTable(rounds)
+                        .padding(.bottom, pad ? 10 : 8)
                 }
             }
         }
+        .padding(.horizontal, pad ? 26 : 12)
         .frame(maxWidth: .infinity)
+        .background(isExpanded ? Color(white: 0.092) : Color.clear)
         .background(.regularMaterial)
+        .onChange(of: currentSet) { _ in selectedSet = nil }
+        .onChange(of: isExpanded) { _ in selectedSet = nil }
+        .onChange(of: activeRoundCount) { _ in selectedSet = nil }
     }
 
-    private func splitTable(_ rounds: [RoundSplitData], setNumber: Int) -> some View {
+    @ViewBuilder private var setPicker: some View {
+        if currentSet > (pad ? 5 : 3) {
+            Menu {
+                ForEach(0..<currentSet, id: \.self) { i in
+                    Button("Set \(i + 1)") { selectedSet = i }
+                }
+            } label: {
+                Label("Set \(setIndex + 1)", systemImage: "chevron.down").frame(minHeight: 44)
+            }
+            .tint(accentColor)
+        } else {
+            HStack(spacing: 2) {
+                ForEach(0..<currentSet, id: \.self) { i in
+                    Button { selectedSet = i } label: {
+                        Text("Set \(i + 1)")
+                            .font(.system(size: pad ? 17 : 13, weight: .semibold))
+                            .frame(width: pad ? 92 : 56, height: pad ? 32 : 26)
+                            .foregroundColor(i == setIndex ? .black : .white.opacity(0.8))
+                            .background(i == setIndex ? accentColor : .clear, in: RoundedRectangle(cornerRadius: 7))
+                            .frame(height: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(i == setIndex ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, 3)
+            .background {
+                RoundedRectangle(cornerRadius: 10).fill(.white.opacity(0.09)).frame(height: pad ? 38 : 32)
+            }
+        }
+    }
+
+    private func splitTable(_ values: [RoundSplitData]) -> some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                cell(roundSplitSets.count > 1 ? "Set \(setNumber)" : "Round", header: true)
-                cell("Split")
-                cell("Delta")
-                cell("Elapsed")
-            }
-            .frame(width: 66, alignment: .leading)
-            .accessibilityHidden(true)
-
-            ScrollView(.horizontal) {
-                LazyHStack(spacing: 0) {
-                    ForEach(rounds.indices, id: \.self) { index in
-                        let round = rounds[index]
-                        let delta = index > 0
-                            ? (round.splitTime - rounds[index - 1].splitTime).rounded(.towardZero)
-                            : nil
-                        VStack(spacing: 0) {
-                            cell("\(round.roundNumber)", header: true)
-                            cell(TimeFormatter.format(round.splitTime))
-                            cell(delta.map(TimeFormatter.formatDelta) ?? "—")
-                            cell(TimeFormatter.format(round.cumulativeTime))
-                        }
-                        .frame(minWidth: 66)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("Set \(setNumber), round \(round.roundNumber). Split \(TimeFormatter.formatForVoiceOver(round.splitTime)). Delta \(delta.map(TimeFormatter.formatDeltaForVoiceOver) ?? "unavailable"). Set elapsed \(TimeFormatter.formatForVoiceOver(round.cumulativeTime))")
-                    }
+                ForEach(["Round", "Split", "vs prior", "Set time"], id: \.self) { title in
+                    Text(title)
+                        .font(.system(size: pad ? 17 : 13, weight: .semibold))
+                        .foregroundColor(.white.opacity(title == "Split" ? 1 : 0.73))
+                        .frame(height: rowHeight)
                 }
             }
+            .frame(width: pad ? 106 : 65, alignment: .leading)
+            .accessibilityHidden(true)
+
+            GeometryReader { geometry in
+                let width = max(62, geometry.size.width / (pad ? 6 : 4))
+                ScrollViewReader { scroll in
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        LazyHStack(spacing: 0) {
+                            ForEach(values.indices, id: \.self) { i in
+                                column(values, at: i)
+                                    .frame(width: width)
+                                    .background(i == values.count - 1 ? accentColor.opacity(0.14) : .clear,
+                                                in: RoundedRectangle(cornerRadius: 11))
+                                    .id(i)
+                            }
+                        }
+                    }
+                    .onAppear { scroll.scrollTo(values.count - 1, anchor: .trailing) }
+                    .onChange(of: values.count) { n in scroll.scrollTo(n - 1, anchor: .trailing) }
+                    .onChange(of: width) { _ in scroll.scrollTo(values.count - 1, anchor: .trailing) }
+                }
+                .id(setIndex)
+            }
+            .frame(height: 4 * rowHeight)
         }
     }
 
-    private func cell(_ text: String, header: Bool = false) -> some View {
-        Text(text)
-            .font(.caption.monospacedDigit().weight(header ? .semibold : .regular))
-            .lineLimit(1)
-            .padding(.horizontal, 4)
-            .frame(height: 24)
+    private func column(_ values: [RoundSplitData], at i: Int) -> some View {
+        let round = values[i]
+        let delta = i == 0 ? nil : (round.splitTime - values[i - 1].splitTime).rounded(.towardZero)
+        return VStack(spacing: 0) {
+            Text("\(round.roundNumber)")
+                .font(.system(size: pad ? 18 : 14, weight: .bold))
+                .foregroundColor(i == values.count - 1 ? accentColor : .white.opacity(0.76))
+                .frame(height: rowHeight)
+            Text(TimeFormatter.format(round.splitTime))
+                .font(.system(size: pad ? 25 : 18, weight: .bold, design: .rounded))
+                .frame(height: rowHeight)
+            Text(delta.map(TimeFormatter.compactSplitDelta) ?? "—")
+                .font(.system(size: pad ? 18 : 14, weight: .semibold, design: .rounded))
+                .foregroundColor(deltaColor(delta))
+                .frame(height: rowHeight)
+            Text(TimeFormatter.format(round.cumulativeTime))
+                .font(.system(size: pad ? 18 : 14, weight: .medium, design: .rounded))
+                .foregroundColor(.white.opacity(0.77))
+                .frame(height: rowHeight)
+        }
+        .padding(.horizontal, 2)
+        .lineLimit(1).minimumScaleFactor(0.55).monospacedDigit()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Set \(setIndex + 1), round \(round.roundNumber). Split \(TimeFormatter.formatForVoiceOver(round.splitTime)). Delta \(delta.map(TimeFormatter.formatDeltaForVoiceOver) ?? "unavailable"). Set elapsed \(TimeFormatter.formatForVoiceOver(round.cumulativeTime))")
+    }
+
+    private func deltaColor(_ delta: TimeInterval?) -> Color {
+        guard let delta, delta != 0 else { return .secondary }
+        return delta < 0 ? Color(red: 0.32, green: 0.90, blue: 0.58) : Color(red: 1, green: 0.47, blue: 0.43)
     }
 }

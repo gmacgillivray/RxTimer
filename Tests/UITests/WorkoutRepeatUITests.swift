@@ -701,3 +701,50 @@ extension WorkoutRepeatUITests {
         finishAndReturnHome(in: app)
     }
 }
+
+extension WorkoutRepeatUITests {
+    func testLiveSplitsShowLatestRoundAndSwitchSets() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-LastUsedConfig.FT", "default", "-com.rxtimer.settings.defaultPerformance", "NO"]
+        defer { XCUIDevice.shared.orientation = .portrait }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        app.launch()
+        app.staticTexts["FOR TIME"].firstMatch.tap()
+        app.buttons["Increase Sets"].tap()
+        app.buttons["Start Workout"].tap()
+        skipCountdown(in: app)
+        app.buttons["Splits"].tap()
+        XCTAssertTrue(app.staticTexts["No rounds logged"].waitForExistence(timeout: 3))
+        func split(_ set: Int, _ number: Int) -> XCUIElement {
+            app.descendants(matching: .any).matching(
+                NSPredicate(format: "label BEGINSWITH %@", "Set \(set), round \(number). Split")
+            ).firstMatch
+        }
+        for number in 1...7 {
+            app.buttons["Tap to complete round \(number)"].tap()
+        }
+        let latest = split(1, 7)
+        XCTAssertTrue(latest.waitForExistence(timeout: 3))
+        XCTAssertLessThanOrEqual(latest.frame.maxX, app.frame.maxX)
+        let undo = app.buttons["Undo"]
+        XCTAssertTrue(undo.isHittable)
+        if app.frame.width > app.frame.height {
+            XCTAssertGreaterThan(app.buttons["Finish Set"].frame.minY - undo.frame.maxY, 48)
+        }
+        attachScreenshot("Latest split and round confirmation")
+        undo.tap()
+        XCTAssertFalse(latest.exists)
+        XCTAssertTrue(split(1, 6).exists)
+        app.buttons["Finish Set"].tap()
+        app.buttons["Skip Rest and Start Next Set"].tap()
+        XCTAssertTrue(app.staticTexts["No rounds logged"].waitForExistence(timeout: 3))
+        app.buttons["Set 1"].tap()
+        XCTAssertTrue(split(1, 6).waitForExistence(timeout: 3))
+        app.buttons["Tap to complete round 1"].tap()
+        XCTAssertTrue(split(2, 1).waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Set 2"].isSelected)
+        XCTAssertFalse(split(1, 6).exists)
+        endWorkout(in: app)
+        finishAndReturnHome(in: app)
+    }
+}
