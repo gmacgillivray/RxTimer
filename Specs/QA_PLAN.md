@@ -13,5 +13,5 @@ Use the [active timer plan](../Docs/ACTIVE_TIMER_IMPLEMENTATION_PLAN.md) for the
 On hardware, verify the following independently.
 
 1. Run each mode with music playing and lock the device through an interval, rest and final completion. Check audio continuity, actual cue audibility and haptics.
-2. With VoiceOver, locate Pause workout, the layout switch, Undo finish and the round comparison. Confirm focus returns to the correct set. Test large text, touch targets and contrast in portrait and landscape.
+2. With VoiceOver, locate Pause workout, the layout switch, Undo Finish Set, Undo Finish Workout and the round comparison. Check that each finish button announces the remaining seconds. Confirm focus returns to the correct set. Test large text, touch targets and contrast in portrait and landscape.
 3. Try a short rest on a three-set session, undo near the deadline and check recovery after relaunch. Compare work, actual rest, early termination and explicit rounds in summary and reopened history. Verify older history displays no invented rest values.

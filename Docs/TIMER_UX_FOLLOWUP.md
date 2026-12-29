@@ -2,7 +2,7 @@
 
 ## iPhone improvement plan after PR #49
 
-Status — H1 and W1 shipped in PR #50. W2–W4 are implemented for iPhone and iPad simulator review. W5 remains a proposal. These items come from the iPhone 17e walkthrough and athlete feedback. They supersede the earlier proposals below where they differ. No production change is approved by this list.
+Status — H1 and W1 shipped in PR #50. W2–W4 shipped in PR #51. W5 uses contextual finish labels. These items come from the iPhone 17e walkthrough and athlete feedback. They supersede the earlier proposals below where they differ. No production change is approved by this list.
 
 ### Home first
 
@@ -12,10 +12,10 @@ Status — H1 and W1 shipped in PR #50. W2–W4 are implemented for iPhone and i
 ### Active workout feedback
 
 - [x] **W1 · Make the view switch understandable.** Use Show details / Hide details for the workout view switch. Clock and Performance remain the names in Settings. Test whether a new athlete can identify both the current view and how to change it without coaching. Verify VoiceOver, a 44-point tap target, and space for the set indicator. Preserve the Settings default and per-workout override.
-- [ ] **W2 · Remove redundant clock text.** Omit “Set elapsed · No cap” on uncapped For Time. Retain elapsed time semantics for VoiceOver, the paused state, actual cap information, and countdown or interval references where they matter. Verify both views with and without a cap.
-- [ ] **W3 · Combine the round count and action.** Show “Log Round” with a separate count of completed rounds inside the button. Keep the set position centered in the header. Test zero, one and three-digit totals, round Undo, recovery and a new set. Athletes must distinguish rounds already logged from the next round. Keep equal action widths and exclude EMOM.
-- [ ] **W4 · Show the last split under the clock.** Use the freed space for “Last round 00:48” after the first completed split in AMRAP and For Time. Use the latest completed split in this set. Restore the previous split on Undo and clear on a new set. When details are shown, keep the split in the existing comparison with the current round. Verify with toast and splits open together, preserving digit size and reachable actions.
-- [ ] **W5 · Clarify finish reversal.** Compare “Undo finish workout” with “Undo finish” and a separate seconds indicator. Confirm athletes understand that it reopens the same workout. Keep the five-second deadline, pre-finish state, and one finalized result. Check the paused and running paths. Keep wording distinct from Undo on the round toast and during rest.
+- [x] **W2 · Remove redundant clock text.** Omit “Set elapsed · No cap” on uncapped For Time. Retain elapsed time semantics for VoiceOver, the paused state, actual cap information, and countdown or interval references where they matter. Verify both views with and without a cap.
+- [x] **W3 · Combine the round count and action.** Show “Log Round” with a separate count of completed rounds inside the button. Keep the set position centered in the header. Test zero, one and three-digit totals, round Undo, recovery and a new set. Athletes must distinguish rounds already logged from the next round. Keep equal action widths and exclude EMOM.
+- [x] **W4 · Show the last split under the clock.** Use the freed space for “Last round 00:48” after the first completed split in AMRAP and For Time. Use the latest completed split in this set. Restore the previous split on Undo and clear on a new set. When details are shown, keep the split in the existing comparison with the current round. Verify with toast and splits open together, preserving digit size and reachable actions.
+- [x] **W5 · Clarify finish reversal.** Use “Undo Finish Set” during rest and when a short rest has already ended. Use “Undo Finish Workout” on the final set and when ending early from pause. The pending transition determines the wording because the current set may already have advanced. Keep the five-second countdown and use “Undo” alone for logged rounds.
 
 Review W2–W4 together on the same running screen. Check all modes on iPhone portrait and both iPad orientations before implementation sign-off. Continue to weigh persistent space against frequency and value. Follow up on split table legibility, Summary headers, History details and Settings density separately.
 

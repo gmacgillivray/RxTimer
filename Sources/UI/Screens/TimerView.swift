@@ -384,10 +384,25 @@ struct TimerView: View {
         .padding(.bottom, viewModel.timerType == .emom ? 24 * timerScale : 8)
     }
 
+    private var finishUndoTitle: String {
+        viewModel.manualTransition?.endsWorkout == true ? "Undo Finish Workout" : "Undo Finish Set"
+    }
+
+    private var finishUndoLabel: some View {
+        let title = "\(finishUndoTitle) · \(viewModel.undoSeconds)s"
+        return Label(title, systemImage: "arrow.uturn.backward")
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.55)
+            .accessibilityLabel(finishUndoTitle)
+            .accessibilityValue("\(viewModel.undoSeconds) seconds remaining")
+    }
+
     private var transitionUndo: some View {
         Button(action: viewModel.undoManualFinish) {
-            Label("Undo · \(viewModel.undoSeconds)s", systemImage: "arrow.uturn.backward")
-                .font(actionFont).monospacedDigit().lineLimit(1).minimumScaleFactor(0.55)
+            finishUndoLabel
+                .font(actionFont)
+                .padding(.horizontal, 6 * timerScale)
                 .frame(maxWidth: .infinity, minHeight: actionHeight)
                 .foregroundColor(.black)
                 .background(Color(white: 0.95))
@@ -401,8 +416,6 @@ struct TimerView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 15 * timerScale))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Undo finish")
-        .accessibilityValue("\(viewModel.undoSeconds) seconds remaining")
     }
 
     // MARK: - Main Timer View
@@ -748,10 +761,9 @@ struct TimerView: View {
                     Button {
                         viewModel.undoManualFinish()
                     } label: {
-                        Label("Undo · \(viewModel.undoSeconds)s", systemImage: "arrow.uturn.backward")
+                        finishUndoLabel
                             .font(.headline).frame(minHeight: 44)
                     }
-                    .accessibilityLabel("Undo finish")
                     .tint(accentColorForTimerType)
                 }
                 .padding(.horizontal, 18).padding(.vertical, 6)
