@@ -137,7 +137,15 @@ final class WorkoutRepeatUITests: XCTestCase {
         app.buttons["Tap to complete round 2"].tap()
         XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 3))
         attachScreenshot("Round comparison")
+        XCTAssertEqual(app.buttons["Tap to complete round 3"].value as? String, "2 rounds logged")
         app.buttons["Undo"].tap()
+        XCTAssertEqual(app.buttons["Tap to complete round 2"].value as? String, "1 round logged")
+        let last = app.descendants(matching: .any)["lastRoundSplit"]
+        XCTAssertFalse(last.exists)
+        app.buttons["Hide details"].tap()
+        XCTAssertTrue(last.waitForExistence(timeout: 3))
+        XCTAssertGreaterThan(last.frame.minY, clock.frame.maxY)
+        XCTAssertLessThan(last.frame.maxY, app.buttons["Finish Set"].frame.minY)
 
         app.buttons["Splits"].tap()
         let split = app.descendants(matching: .any).matching(
@@ -156,6 +164,8 @@ final class WorkoutRepeatUITests: XCTestCase {
         skipRest.tap()
         XCTAssertTrue(app.buttons["Pause workout"].waitForExistence(timeout: 5))
         XCTAssertFalse(skipRest.exists)
+        XCTAssertFalse(last.exists)
+        XCTAssertEqual(round.value as? String, "0 rounds logged")
 
         XCUIDevice.shared.orientation = .landscapeLeft
         endWorkout(in: app)
@@ -300,17 +310,18 @@ extension WorkoutRepeatUITests {
                         XCTAssertLessThan(second.frame.maxY, finish.frame.minY)
                     }
                     if mode != "EMOM" {
-                        let rounds = app.descendants(matching: .any)["roundsLogged"]
-                        XCTAssertTrue(rounds.exists)
-                        XCTAssertEqual(rounds.frame.midX, app.frame.midX, accuracy: 2)
-                        XCTAssertLessThan(rounds.frame.midY, app.frame.height * 0.18)
+                        XCTAssertFalse(app.staticTexts["ROUNDS LOGGED"].exists)
                         let log = app.buttons["Tap to complete round 1"]
+                        XCTAssertEqual(log.value as? String, "0 rounds logged")
+                        XCTAssertFalse(app.descendants(matching: .any)["lastRoundSplit"].exists)
                         XCTAssertTrue(log.isHittable)
                         XCTAssertEqual(log.frame.width, finish.frame.width, accuracy: 2)
                     }
                     if mode == "FOR TIME" {
                         let noCap = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "NO CAP")).firstMatch
-                        XCTAssertEqual(noCap.exists, !capped)
+                        XCTAssertFalse(noCap.exists)
+                        let cap = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "20:00 CAP")).firstMatch
+                        XCTAssertEqual(cap.exists, capped)
                     }
                     attachScreenshot(label + (landscape ? " landscape " : " portrait ") + (performance ? "Performance" : "Clock"))
                     toggle.tap()

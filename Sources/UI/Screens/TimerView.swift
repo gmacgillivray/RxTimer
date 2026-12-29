@@ -441,13 +441,22 @@ struct TimerView: View {
             viewModel.completeRound()
             showRoundUndoToast(roundNumber: viewModel.roundCount)
         } label: {
-            Label("Log Round", systemImage: "plus")
-                .font(actionFont).lineLimit(1).minimumScaleFactor(0.6)
-                .frame(maxWidth: .infinity, minHeight: actionHeight)
-                .background(accentColorForTimerType, in: RoundedRectangle(cornerRadius: 15 * timerScale))
-                .foregroundColor(.black)
+            HStack(spacing: 8 * timerScale) {
+                Text("Log Round")
+                Text(String(viewModel.roundCount))
+                    .monospacedDigit()
+                    .padding(.horizontal, 6 * timerScale)
+                    .frame(minWidth: 31 * timerScale, minHeight: 31 * timerScale)
+                    .background(.black.opacity(0.13), in: RoundedRectangle(cornerRadius: 8 * timerScale))
+            }
+            .font(actionFont).lineLimit(1).minimumScaleFactor(0.6)
+            .padding(.horizontal, 6 * timerScale)
+            .frame(maxWidth: .infinity, minHeight: actionHeight)
+            .background(accentColorForTimerType, in: RoundedRectangle(cornerRadius: 15 * timerScale))
+            .foregroundColor(.black)
         }
         .accessibilityLabel("Tap to complete round \(viewModel.roundCount + 1)")
+        .accessibilityValue(viewModel.roundCount == 1 ? "1 round logged" : "\(viewModel.roundCount) rounds logged")
     }
 
     // The engine also pauses during the five-second finish window. Only Undo applies then.
@@ -456,9 +465,8 @@ struct TimerView: View {
     }
 
     private var workoutHeader: some View {
-        let hasRounds = viewModel.timerType != .emom
         let compact = canvas.width < 600
-        let showCounter = hasRounds || (isLandscape && !performance)
+        let showCounter = viewModel.timerType == .emom && isLandscape && !performance
         let centerCounter = !compact && showCounter
         return VStack(spacing: 0) {
             HStack(spacing: 8) {
@@ -473,7 +481,7 @@ struct TimerView: View {
                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                 // Equal flexible sides keep the middle independent of the details label.
                 if centerCounter {
-                    counter
+                    intervalCounter
                 } else if viewModel.numSets > 1 {
                     setIndicator
                 }
@@ -497,7 +505,7 @@ struct TimerView: View {
                 }
                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing)
             }
-            if compact && showCounter { counter }
+            if compact && showCounter { intervalCounter }
         }
         .font(.system(size: 17 * timerScale, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
     }
@@ -506,31 +514,47 @@ struct TimerView: View {
         Text("SET \(viewModel.currentSet) / \(viewModel.numSets)")
     }
 
-    private var counter: some View {
-        let interval = viewModel.timerType == .emom
-        return HStack(spacing: 8) {
-            Text(interval ? "\(viewModel.currentInterval) / \(viewModel.numIntervals)" : "\(viewModel.roundCount)")
-                .font(.system(size: (!interval || (isLandscape && !performance) ? 26 : performance ? 48 : 38) * timerScale, weight: .bold))
+    private var intervalCounter: some View {
+        HStack(spacing: 8) {
+            Text("\(viewModel.currentInterval) / \(viewModel.numIntervals)")
+                .font(.system(size: (isLandscape && !performance ? 26 : performance ? 48 : 38) * timerScale, weight: .bold))
                 .foregroundColor(accentColorForTimerType)
-            Text(interval ? (minuteIntervals ? "MINUTE" : "INTERVAL") : "ROUNDS LOGGED")
+            Text(minuteIntervals ? "MINUTE" : "INTERVAL")
                 .font(.system(size: 15 * timerScale, weight: .semibold))
                 .foregroundColor(.white.opacity(0.8))
         }
         .monospacedDigit().lineLimit(1).minimumScaleFactor(0.55)
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(interval ? "intervalCounter" : "roundsLogged")
+        .accessibilityIdentifier("intervalCounter")
     }
 
     private var clockReference: String {
         switch viewModel.timerType {
         case .forTime:
-            return "Set elapsed · " + (viewModel.configuration.timeCapSeconds.map { TimeFormatter.format(Double($0)) + " cap" } ?? "No cap")
+            return viewModel.configuration.timeCapSeconds.map { "Set elapsed · " + TimeFormatter.format(Double($0)) + " cap" } ?? ""
         case .amrap: return "Set remaining"
         case .emom: return minuteIntervals ? "Minute remaining" : "Interval remaining"
         }
     }
 
     private var clockDisplay: some View {
+        let showLast = !performance && viewModel.timerType != .emom && viewModel.lastRoundSplitTime != nil
+        // Keep the split close to the clock even when there is no ring.
+        let faceLimit = canvas.width * (viewModel.progress == nil ? 0.42 : 0.92)
+        return VStack(spacing: 8 * timerScale) {
+            clockFace
+                .frame(maxHeight: showLast ? faceLimit : .infinity)
+            if showLast, let split = viewModel.lastRoundSplitTime {
+                metric("LAST ROUND", TimeFormatter.format(split))
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("lastRoundSplit")
+                    .padding(.bottom, 12 * timerScale)
+            }
+        }
+        .frame(maxHeight: .infinity)
+    }
+
+    private var clockFace: some View {
         GeometryReader { proxy in
             let size = proxy.size
             let ring = !performance && !isLandscape && viewModel.progress != nil
@@ -546,9 +570,11 @@ struct TimerView: View {
                         .accessibilityHidden(true)
                 }
                 VStack(spacing: 4) {
-                    Text(styledReference)
-                        .font(.system(size: min(17 * timerScale, max(12, digits * 0.16)), weight: .semibold))
-                        .foregroundColor(.white.opacity(0.78))
+                    if !displayReference.isEmpty {
+                        Text(styledReference)
+                            .font(.system(size: min(17 * timerScale, max(12, digits * 0.16)), weight: .semibold))
+                            .foregroundColor(.white.opacity(0.78))
+                    }
                     Text(viewModel.timeText)
                         .font(.system(size: digits, weight: .bold, design: .rounded))
                         .monospacedDigit()
@@ -593,7 +619,7 @@ struct TimerView: View {
 
     private var metrics: some View {
         VStack(spacing: 12 * timerScale) {
-            if viewModel.timerType == .emom { counter }
+            if viewModel.timerType == .emom { intervalCounter }
             if performance {
                 let emom = viewModel.timerType == .emom
                 let left = Double(viewModel.configuration.totalDurationSeconds ?? 0) - viewModel.getCurrentElapsed()
@@ -656,7 +682,9 @@ struct TimerView: View {
     }
 
     private var displayReference: String {
-        return (viewModel.state == .paused ? "PAUSED · " : "") + clockReference.uppercased()
+        let reference = clockReference.uppercased()
+        guard viewModel.state == .paused else { return reference }
+        return reference.isEmpty ? "PAUSED" : "PAUSED · " + reference
     }
 
     private var styledReference: AttributedString {
