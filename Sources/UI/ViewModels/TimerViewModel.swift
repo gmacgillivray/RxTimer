@@ -267,6 +267,12 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
         saveState()
     }
 
+    var canConfirmWorkout: Bool { engine.canConfirmWorkout }
+
+    func confirmWorkout() {
+        engine.confirmWorkout()
+    }
+
     func undoManualFinish() {
         guard let prior = checkpoint else { return }
         let restored = engine.undoFinish {
