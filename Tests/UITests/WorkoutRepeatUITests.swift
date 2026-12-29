@@ -43,7 +43,7 @@ final class WorkoutRepeatUITests: XCTestCase {
         startForTime(in: app)
         attachScreenshot("Running final set")
         app.buttons["Finish Workout"].tap()
-        let undo = app.buttons["Undo finish"]
+        let undo = app.buttons["Undo Finish Workout"]
         XCTAssertTrue(undo.waitForExistence(timeout: 3))
         XCTAssertGreaterThan(undo.frame.width, app.frame.width * 0.8)
         attachScreenshot("Provisional workout finish")
@@ -273,7 +273,7 @@ final class WorkoutRepeatUITests: XCTestCase {
         let finish = app.buttons["Finish Workout"]
         XCTAssertTrue(finish.waitForExistence(timeout: 5))
         finish.tap()
-        XCTAssertTrue(app.buttons["Undo finish"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Undo Finish Workout"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["WORKOUT FINISHED"].exists)
         XCTAssertFalse(app.buttons["Show details"].exists)
         XCTAssertFalse(app.buttons["Hide details"].exists)
@@ -300,8 +300,9 @@ extension WorkoutRepeatUITests {
         XCTAssertGreaterThan(finish.frame.width, app.frame.width * 0.8)
         attachScreenshot("Automatic EMOM")
         finish.tap()
-        let undo = app.buttons["Undo finish"]
+        let undo = app.buttons["Undo Finish Set"]
         XCTAssertTrue(undo.waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["Undo Finish Workout"].exists)
         let skip = app.buttons["Skip Rest and Start Next Set"]
         XCTAssertTrue(skip.isHittable)
         XCTAssertEqual(undo.frame.width, skip.frame.width, accuracy: 2)
@@ -427,7 +428,7 @@ extension WorkoutRepeatUITests {
         }
         app.buttons["Pause workout"].tap()
         app.buttons["endWorkoutEarly"].tap()
-        app.buttons["Undo finish"].tap()
+        app.buttons["Undo Finish Workout"].tap()
         let resume = app.buttons["Resume from clock"]
         XCTAssertTrue(resume.waitForExistence(timeout: 3))
         resume.tap()
