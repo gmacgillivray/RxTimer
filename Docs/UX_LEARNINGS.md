@@ -80,6 +80,8 @@ RoundTracker reserves space for planned sets. Show selectors for recorded sets, 
 
 For EMOM, count full intervals separately in each set. Show partial time in that set's bar. Time elapsed cannot tell us whether the athlete completed the prescribed movements.
 
+On iPhone, combining set duration and round count in the selector keeps the first five sample splits visible on an iPhone 17e. Check the actual recorded duration when selecting an AMRAP set, since it may exceed the cumulative time of its last split. Exercise a second set with a different pace and verify that only the selected set’s metrics change. Keep Repeat and Done outside the scrolling results.
+
 ### Home screen rotation
 
 Let the grid choose its column count from the width SwiftUI offers it. Reading UIScreen.main.bounds in the home view left the initial column count in place after rotation. Rehearse a landscape launch, rotate to portrait, then rotate to the other landscape orientation. Check all three titles and the descriptions beneath them.

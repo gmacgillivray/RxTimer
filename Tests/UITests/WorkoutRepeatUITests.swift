@@ -539,8 +539,10 @@ extension WorkoutRepeatUITests {
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
         XCTAssertTrue(app.buttons["Return to history"].waitForExistence(timeout: 5))
-        XCUIDevice.shared.orientation = .landscapeLeft
-        let repeatButton = app.buttons["Repeat workout"]
+        // Only iPad rotates into the split history layout. iPhone keeps the full summary.
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        if !phone { XCUIDevice.shared.orientation = .landscapeLeft }
+        let repeatButton = app.buttons[phone ? "Repeat this workout" : "Repeat workout"]
         XCTAssertTrue(repeatButton.waitForExistence(timeout: 5))
         repeatButton.tap()
         XCTAssertTrue(app.buttons["Start Workout"].waitForExistence(timeout: 5))
@@ -746,5 +748,36 @@ extension WorkoutRepeatUITests {
         XCTAssertFalse(split(1, 6).exists)
         endWorkout(in: app)
         finishAndReturnHome(in: app)
+    }
+}
+
+extension WorkoutRepeatUITests {
+    func testSummarySetSelectionAndDone() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-LastUsedConfig.FT", "default", "-LastUsedConfig.AMRAP", "default"]
+        XCUIDevice.shared.orientation = .portrait
+        app.launch()
+        for mode in ["AMRAP", "FOR TIME"] {
+            app.staticTexts[mode].firstMatch.tap()
+            app.buttons["Increase Sets"].tap()
+            app.buttons["Start Workout"].tap()
+            skipCountdown(in: app)
+            app.buttons["Tap to complete round 1"].tap()
+            app.buttons["Finish Set"].tap()
+            app.buttons["Skip Rest and Start Next Set"].tap()
+            endWorkout(in: app)
+            let first = app.buttons["Set 1, 2 rounds"]
+            let second = app.buttons["Set 2, 1 round"]
+            XCTAssertTrue(first.isSelected)
+            XCTAssertTrue(second.isHittable)
+            second.tap()
+            XCTAssertTrue(second.isSelected)
+            XCTAssertTrue(app.staticTexts["Set 2 of 2"].exists)
+            first.tap()
+            XCTAssertTrue(first.isSelected)
+            XCTAssertTrue(app.buttons["Repeat this workout"].isHittable)
+            attachScreenshot(mode + " summary")
+            finishAndReturnHome(in: app)
+        }
     }
 }

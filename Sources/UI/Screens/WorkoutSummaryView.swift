@@ -23,7 +23,10 @@ struct WorkoutSummaryView: View {
     private var work: Double {
         data.setDurations.reduce(0) { $0 + $1.workingTime }
     }
-    private var tone: Color { config.timerType.summaryAccent }
+    private var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone && !historyPreview }
+    private var tone: Color {
+        phone && emom ? Color(red: 0.72, green: 0.56, blue: 1) : config.timerType.summaryAccent
+    }
     enum Presentation { case finished, history, preview }
     var presentation: Presentation = .finished
     private var historyPreview: Bool { presentation == .preview }
@@ -61,6 +64,8 @@ struct WorkoutSummaryView: View {
     @ViewBuilder var body: some View {
         if historyPreview {
             preview
+        } else if phone {
+            phoneSummary
         } else {
             fullSummary
         }
@@ -136,24 +141,24 @@ struct WorkoutSummaryView: View {
     }
 
     private var actions: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: phone ? 12 : 16) {
             if let onRepeat = onRepeat {
                 Button(action: onRepeat) {
                     Label("Repeat", systemImage: "arrow.counterclockwise")
-                        .frame(maxWidth: .infinity, minHeight: 70)
-                        .background(Color(white: 0.15), in: RoundedRectangle(cornerRadius: 18))
+                        .frame(maxWidth: .infinity, minHeight: phone ? 56 : 70)
+                        .background(Color(white: 0.15), in: RoundedRectangle(cornerRadius: phone ? 15 : 18))
                 }
                 .accessibilityLabel("Repeat this workout")
             }
             Button(action: onDismiss) {
                 Label("Done", systemImage: "checkmark")
-                    .frame(maxWidth: .infinity, minHeight: 70)
-                    .background(tone, in: RoundedRectangle(cornerRadius: 18))
+                    .frame(maxWidth: .infinity, minHeight: phone ? 56 : 70)
+                    .background(tone, in: RoundedRectangle(cornerRadius: phone ? 15 : 18))
                     .foregroundColor(.black)
             }
             .accessibilityLabel(presentation == .history ? "Return to history" : "Finish and return to home")
         }
-        .font(.system(size: 23, weight: .semibold))
+        .font(.system(size: phone ? 19 : 23, weight: phone ? .bold : .semibold))
         .buttonStyle(.plain)
     }
 
@@ -276,32 +281,38 @@ struct WorkoutSummaryView: View {
     }
 
     private func selector(_ sets: [Int], current: Int) -> some View {
-        GeometryReader { geo in
+        let gap: CGFloat = phone ? 4 : 6
+        let inset: CGFloat = phone ? 4 : 5
+        return GeometryReader { geo in
+            let available = geo.size.width - 2 * inset - gap * CGFloat(sets.count - 1)
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
+                HStack(spacing: gap) {
                     ForEach(sets, id: \.self) { number in
                         let count = data.splits(in: number).count
+                        let duration = data.setDurations.first { $0.setNumber == number }
+                        let title = "Set \(number)" + (phone ? duration.map { "  ·  " + clock($0.workingTime) } ?? "" : "")
                         Button { selectedSet = number } label: {
                             VStack(spacing: 2) {
-                                Text("Set \(number)").font(.system(size: 22, weight: .semibold))
+                                Text(title).font(.system(size: phone ? 16 : 22, weight: phone ? .bold : .semibold))
                                 Text(count == 1 ? "1 round" : "\(count) rounds")
-                                    .font(.system(size: 17)).opacity(0.82)
+                                    .font(.system(size: phone ? 13 : 17, weight: phone ? .medium : .regular)).opacity(phone ? 1 : 0.82)
                             }
-                            .frame(width: max(126, (geo.size.width - 4) / CGFloat(sets.count) - 6), height: historyPreview ? 62 : 72)
+                            .frame(width: max(126, available / CGFloat(sets.count)), height: phone ? 50 : (historyPreview ? 62 : 72))
                             .foregroundColor(number == current ? .black : .white)
-                            .background(number == current ? tone : Color.clear, in: RoundedRectangle(cornerRadius: 14))
+                            .background(number == current ? tone : Color.clear, in: RoundedRectangle(cornerRadius: phone ? 11 : 14))
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(count == 1 ? "Set \(number), 1 round" : "Set \(number), \(count) rounds")
+                        .accessibilityValue(phone ? duration.map { TimeFormatter.formatForVoiceOver($0.workingTime) + " work" } ?? "" : "")
                         .accessibilityAddTraits(number == current ? .isSelected : [])
                     }
                 }
-                .padding(5)
+                .padding(inset)
             }
         }
-        .frame(height: historyPreview ? 72 : 82)
-        .background(Color(white: 0.12), in: RoundedRectangle(cornerRadius: 18))
+        .frame(height: phone ? 58 : (historyPreview ? 72 : 82))
+        .background(Color(white: 0.12), in: RoundedRectangle(cornerRadius: phone ? 14 : 18))
     }
 
     private var intervals: some View {
@@ -318,30 +329,13 @@ struct WorkoutSummaryView: View {
             }
             ForEach(data.setDurations, id: \.setNumber) { set in
                 let full = data.fullIntervals(in: set)
-                let fraction = set.workingTime / Double(seconds) - Double(full)
                 VStack(spacing: 16) {
                     HStack {
                         Text("Set \(set.setNumber)")
                         Spacer()
                         Text("\(full) of \(limit) full intervals")
                     }
-                    GeometryReader { geo in
-                        let gap = min(6, geo.size.width / CGFloat(limit) * 0.2)
-                        let width = (geo.size.width + gap) / CGFloat(limit) - gap
-                        HStack(spacing: gap) {
-                            ForEach(0..<limit, id: \.self) { index in
-                                RoundedRectangle(cornerRadius: 4)
-                                    .fill(Color(white: 0.19))
-                                    .overlay(alignment: .leading) {
-                                        tone.frame(width: width * min(1, max(0, Double(full - index) + fraction)))
-                                    }
-                                    .clipShape(RoundedRectangle(cornerRadius: 4))
-                                    .frame(width: width)
-                            }
-                        }
-                    }
-                    .frame(height: 42)
-                    .accessibilityHidden(true)
+                    intervalBar(set, seconds: seconds, limit: limit)
                     if !sameDuration {
                         intervalNote(set, seconds: seconds, shared: false)
                     }
@@ -353,6 +347,28 @@ struct WorkoutSummaryView: View {
         }
         .font(.system(size: 21))
         .padding(.vertical, 18)
+    }
+
+    private func intervalBar(_ set: SetDuration, seconds: Int, limit: Int) -> some View {
+        let full = data.fullIntervals(in: set)
+        let fraction = set.workingTime / Double(seconds) - Double(full)
+        return GeometryReader { geo in
+            let gap = min(phone ? 5 : 6, geo.size.width / CGFloat(limit) * 0.2)
+            let width = (geo.size.width + gap) / CGFloat(limit) - gap
+            HStack(spacing: gap) {
+                ForEach(0..<limit, id: \.self) { index in
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(Color(white: phone ? 0.24 : 0.19))
+                        .overlay(alignment: .leading) {
+                            tone.frame(width: width * min(1, max(0, Double(full - index) + fraction)))
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 4))
+                        .frame(width: width)
+                }
+            }
+        }
+        .frame(height: phone ? 24 : 42)
+        .accessibilityHidden(true)
     }
 
     @ViewBuilder
@@ -376,4 +392,170 @@ extension TimerType {
         }
     }
 
+}
+
+private extension WorkoutSummaryView {
+    var phoneSummary: some View {
+        VStack(spacing: 0) {
+            phoneHeader
+            Divider()
+            ScrollView {
+                VStack(spacing: 14) {
+                    VStack(spacing: 0) {
+                        Text(headline.value)
+                            .font(.system(size: 76, weight: .bold, design: .rounded))
+                            .lineLimit(1).foregroundColor(tone)
+                        Text(headline.title)
+                            .font(.system(size: 14, weight: .semibold))
+                            .tracking(1.5).foregroundColor(.white.opacity(0.8))
+                    }
+                    .accessibilityElement(children: .combine)
+                    HStack(spacing: 0) {
+                        if config.timerType == .forTime {
+                            phoneMetric("Rounds", String(data.loggedRounds))
+                        } else {
+                            phoneMetric("Work", clock(work))
+                        }
+                        Divider()
+                        phoneMetric("Rest", clock(data.setDurations.reduce(0) { $0 + $1.restTime }))
+                        Divider()
+                        phoneMetric("Total time", clock(data.duration))
+                    }
+                    .padding(.vertical, 11)
+                    .background(Color(white: 0.105), in: RoundedRectangle(cornerRadius: 15))
+                    if emom { phoneIntervals } else { phoneRounds }
+                }
+                .padding(.bottom, 12)
+            }
+            actions.padding(.vertical, 10)
+        }
+        .padding(.horizontal, 16)
+        .foregroundColor(.white).monospacedDigit().minimumScaleFactor(0.65)
+        .background(Color(white: 0.02).ignoresSafeArea())
+        .preferredColorScheme(.dark)
+        .onChange(of: data.id) { _ in selectedSet = nil }
+    }
+
+    var phoneHeader: some View {
+        let showCount = config.timerType == .forTime && config.numSets > 1
+        return HStack {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(config.timerType.displayName)
+                    .font(.system(size: 23, weight: .bold)).foregroundColor(tone)
+                Text(showCount ? "\(config.numSets) sets · " + prescription : prescription)
+                    .font(.system(size: 15, weight: .medium)).foregroundColor(.white.opacity(0.72))
+                if presentation == .history {
+                    Text(savedDate).font(.subheadline).foregroundColor(.secondary)
+                }
+            }
+            Spacer(minLength: 4)
+            Label(data.wasCompleted ? "Complete" : "Ended early",
+                  systemImage: data.wasCompleted ? "checkmark.circle.fill" : "stop.circle.fill")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundColor(data.wasCompleted ? .mint : .white.opacity(0.8))
+                .fixedSize()
+        }
+        .padding(.top, 9).padding(.bottom, 12)
+        .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+    }
+
+    func phoneMetric(_ title: String, _ value: String) -> some View {
+        VStack(spacing: 3) {
+            Text(title).font(.system(size: 14, weight: .medium)).foregroundColor(.white.opacity(0.7))
+            Text(value).font(.system(size: 23, weight: .bold, design: .rounded))
+        }
+        .lineLimit(1).frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
+    var phoneRounds: some View {
+        let sets = data.recordedSets
+        let current = selectedSet ?? sets.first ?? 1
+        let stats = SummarySplits(rounds: data.splits(in: current))
+        return VStack(spacing: 12) {
+            HStack {
+                Text("Round splits").font(.system(size: 20, weight: .bold))
+                Spacer()
+                if sets.count > 1 {
+                    Text("Set \(current) of \(sets.count)").font(.system(size: 14, weight: .medium))
+                        .foregroundColor(.secondary)
+                }
+            }
+            if sets.count > 1 { selector(sets, current: current) }
+            if let average = stats.average {
+                let times = stats.rounds.map(\.splitTime)
+                HStack(spacing: 0) {
+                    phoneMetric("Fastest", clock(times.min() ?? average))
+                    Divider()
+                    phoneMetric("Average", clock(average))
+                    Divider()
+                    phoneMetric("Slowest", clock(times.max() ?? average))
+                }
+                LazyVStack(spacing: 0) {
+                    phoneRow(["Round", "Split", "vs prior", "Set time"], header: true)
+                    ForEach(stats.rounds.indices, id: \.self) { i in
+                        Divider()
+                        let split = stats.rounds[i]
+                        let delta = stats.delta(at: i)?.rounded(.towardZero)
+                        phoneRow([String(split.roundNumber), clock(split.splitTime),
+                                  delta.map(TimeFormatter.compactSplitDelta) ?? "—",
+                                  split.setElapsed.map(clock) ?? "—"], delta: delta)
+                    }
+                }
+            } else {
+                Text("No rounds logged").foregroundColor(.secondary).padding()
+            }
+        }
+    }
+
+    func phoneRow(_ values: [String], header: Bool = false, delta: Double? = nil) -> some View {
+        let change = delta ?? 0
+        let color: Color = change == 0 ? .white : (change < 0 ? .mint : .red)
+        return HStack(spacing: 0) {
+            ForEach(values.indices, id: \.self) { i in
+                Text(values[i])
+                    .font(.system(size: header ? 14 : 17, weight: i == 1 && !header ? .bold : .medium,
+                                  design: header ? .default : .rounded))
+                    .foregroundColor(header ? .white.opacity(0.65) : (i == 2 ? color : .white))
+                    .frame(maxWidth: .infinity, alignment: i == 0 ? .leading : .trailing)
+            }
+        }
+        .lineLimit(1).padding(.horizontal, 5).frame(minHeight: header ? 28 : 34)
+        .accessibilityElement(children: .combine)
+    }
+
+    var phoneIntervals: some View {
+        let seconds = max(1, config.intervalDurationSeconds ?? 60)
+        let limit = max(1, config.numIntervals ?? 1)
+        return VStack(spacing: 16) {
+            HStack {
+                Text("Interval breakdown").font(.system(size: 20, weight: .bold))
+                Spacer()
+                Text("\(seconds)s each").font(.system(size: 14, weight: .medium)).foregroundColor(.secondary)
+            }
+            ForEach(data.setDurations, id: \.setNumber) { set in
+                VStack(alignment: .leading, spacing: 11) {
+                    HStack {
+                        Text("Set \(set.setNumber)").fontWeight(.bold)
+                        Spacer()
+                        Text(clock(set.workingTime)).font(.system(size: 20, weight: .bold, design: .rounded))
+                    }
+                    intervalBar(set, seconds: seconds, limit: limit)
+                    Text(phoneIntervalNote(set, seconds: seconds, limit: limit))
+                        .font(.system(size: 15, weight: .medium)).foregroundColor(.white.opacity(0.8))
+                }
+                .padding(14).background(Color(white: 0.105), in: RoundedRectangle(cornerRadius: 15))
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    func phoneIntervalNote(_ set: SetDuration, seconds: Int, limit: Int) -> String {
+        let full = data.fullIntervals(in: set)
+        let partial = Int(set.workingTime) - full * seconds
+        var parts = ["\(full) of \(limit) full intervals"]
+        if partial > 0 && full < limit { parts.append("\(partial)s into interval \(full + 1)") }
+        if set.restTime > 0 { parts.append(clock(set.restTime) + " rest") }
+        return parts.joined(separator: " · ")
+    }
 }
