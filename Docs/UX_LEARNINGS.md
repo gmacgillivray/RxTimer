@@ -103,3 +103,9 @@ For AMRAP and For Time, Finish Set and Finish Workout close the interval from th
 Reserve the last-round slot from the start of an AMRAP or For Time set. Log Round replaces its contents for five seconds, or replaces the comparison panel in Performance. A separate row above the actions moved the iPad portrait clock by about 117 points on the first log. Compare the clock midpoint and height and both action frames before, during and after confirmation. Keep Undo above the pause hit area. The first split has no comparison. New logs restart the window, and pausing or leaving the set clears it.
 
 Check the gap above the actions with the progress ring visible and with splits expanded. The ring brings the iPad portrait confirmation closer to the buttons than an uncapped timer does. Move the confirmation within its reserved area when space is tight. Keep the round count readable from a distance without changing the 50/50 action split.
+
+### Live splits and landscape spacing
+
+Use the active set number to limit the selector to sets already reached. RoundTracker reserves slots for future sets. Keep each change relative to the previous completed split in the selected set. Keep row headings fixed, show the latest columns when opening the table, and return to the active set on a new log or Undo. Recheck the seventh round on iPad and fifth on iPhone to exercise horizontal scrolling.
+
+In landscape Clock view, the uncapped For Time display has space between the digits and the round slot. Move the whole reserved slot up so the last split and confirmation stay together. With a progress bar, reserve space below the stack instead to avoid covering the bar. Verify both states with the table open and closed.

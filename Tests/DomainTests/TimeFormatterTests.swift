@@ -67,6 +67,15 @@ final class TimeFormatterTests: XCTestCase {
 
     // MARK: - formatDelta()
 
+    func testLiveSplitDeltaUsesWholeSecondsAndExplicitDirection() {
+        XCTAssertEqual(TimeFormatter.compactSplitDelta(-3.7), "−3s")
+        XCTAssertEqual(TimeFormatter.compactSplitDelta(0.9), "Even")
+        XCTAssertEqual(TimeFormatter.compactSplitDelta(-0.9), "Even")
+        XCTAssertEqual(TimeFormatter.compactSplitDelta(5), "+5s")
+        XCTAssertEqual(TimeFormatter.compactSplitDelta(62), "+01:02")
+        XCTAssertEqual(TimeFormatter.compactSplitDelta(-3650), "−1:00:50")
+    }
+
     func testFormatDeltaPositive() {
         XCTAssertEqual(TimeFormatter.formatDelta(5), "+0:05 slower")
     }
