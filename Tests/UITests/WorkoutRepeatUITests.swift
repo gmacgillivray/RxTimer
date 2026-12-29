@@ -781,3 +781,40 @@ extension WorkoutRepeatUITests {
         }
     }
 }
+
+extension WorkoutRepeatUITests {
+    func testTapRestToPauseAndResume() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-LastUsedConfig.FT", "default", "-LastUsedConfig.AMRAP", "default",
+                                "-LastUsedConfig.EMOM", "default"]
+        XCUIDevice.shared.orientation = .portrait
+        defer { XCUIDevice.shared.orientation = .portrait }
+        app.launch()
+        for mode in ["AMRAP", "FOR TIME", "EMOM"] {
+            app.staticTexts[mode].firstMatch.tap()
+            app.buttons["Increase Sets"].tap()
+            app.buttons["Start Workout"].tap()
+            skipCountdown(in: app)
+            app.buttons["Finish Set"].tap()
+            let pause = app.buttons["Pause rest"]
+            XCTAssertTrue(pause.waitForExistence(timeout: 5))
+            pause.tap()
+            let resume = app.buttons["Resume rest"]
+            XCTAssertTrue(resume.waitForExistence(timeout: 5))
+            let frozen = resume.value as? String
+            XCTAssertNotNil(frozen)
+            if mode == "FOR TIME" && UIDevice.current.userInterfaceIdiom == .pad {
+                XCUIDevice.shared.orientation = .landscapeLeft
+            }
+            sleep(1)
+            XCTAssertEqual(resume.value as? String, frozen)
+            XCTAssertTrue(app.buttons["endWorkoutEarly"].isHittable)
+            attachScreenshot(mode + " paused rest")
+            resume.tap()
+            XCTAssertTrue(pause.waitForExistence(timeout: 5))
+            app.buttons["Skip Rest and Start Next Set"].tap()
+            endWorkout(in: app)
+            finishAndReturnHome(in: app)
+        }
+    }
+}
