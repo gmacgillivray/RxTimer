@@ -9,12 +9,7 @@ struct TimerView: View {
     @State private var areSplitsExpanded = false
     @State private var performance: Bool
     @State private var canvas = CGSize.zero
-    @State private var showUndoToast: Bool = false
-    @State private var undoToastRoundNumber: Int = 0
-    @State private var undoToastSplitTime: TimeInterval?
-    @State private var undoToastDelta: TimeInterval?
-    @State private var undoToastWorkItem: DispatchWorkItem?
-
+    @State private var roundConfirmationDeadline: Date?
 
     let onWorkoutStateChange: ((Bool) -> Void)?
     let onFinish: ((WorkoutSummaryData) -> Void)?
@@ -101,9 +96,16 @@ struct TimerView: View {
                 Button("End early", action: viewModel.finishTapped).padding()
             }
         }
-        .onChange(of: viewModel.currentSet) { _ in dismissUndoToast() }
+        .task(id: roundConfirmationDeadline) {
+            guard let deadline = roundConfirmationDeadline else { return }
+            let delay = max(0, deadline.timeIntervalSinceNow)
+            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            guard !Task.isCancelled, roundConfirmationDeadline == deadline else { return }
+            roundConfirmationDeadline = nil
+        }
+        .onChange(of: viewModel.currentSet) { _ in roundConfirmationDeadline = nil }
         .onChange(of: viewModel.state) { newState in
-            if newState != .running { dismissUndoToast() }
+            if newState != .running { roundConfirmationDeadline = nil }
             let isActive = newState != .idle && newState != .finished
             onWorkoutStateChange?(isActive)
 
@@ -126,76 +128,95 @@ struct TimerView: View {
         }
     }
 
-    private func showRoundUndoToast(roundNumber: Int) {
-        undoToastWorkItem?.cancel()
-        undoToastRoundNumber = roundNumber
-        undoToastSplitTime = viewModel.lastRoundSplitTime
-        undoToastDelta = viewModel.latestCompletedRoundDelta?.rounded(.towardZero)
-        withAnimation(.easeInOut(duration: 0.25)) {
-            showUndoToast = true
-        }
-        let workItem = DispatchWorkItem { [self] in
-            dismissUndoToast()
-        }
-        undoToastWorkItem = workItem
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: workItem)
-    }
-
-    private func dismissUndoToast() {
-        undoToastWorkItem?.cancel()
-        undoToastWorkItem = nil
-        withAnimation(.easeInOut(duration: 0.25)) {
-            showUndoToast = false
-        }
-    }
-
     private func completedRoundDeltaColor(_ delta: TimeInterval) -> Color {
         if delta == 0 { return .secondary }
-        return delta > 0 ? .red.opacity(0.9) : .green.opacity(0.9)
+        return delta > 0 ? Color(red: 1, green: 0.47, blue: 0.43) : Color(red: 0.32, green: 0.90, blue: 0.58)
     }
 
-    // MARK: - Undo Toast Content
-    private var undoToastContent: some View {
-        HStack(spacing: 16) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Round \(undoToastRoundNumber) completed")
-                    .font(.system(size: horizontalSizeClass == .regular ? 24 : 18, weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
+    // Use the existing metric slot so feedback never changes the clock geometry.
+    private var confirmingRound: Bool {
+        roundConfirmationDeadline != nil && viewModel.state == .running && viewModel.lastRoundSplitTime != nil
+    }
 
-                HStack(spacing: 12) {
-                    if let split = undoToastSplitTime {
-                        Text(TimeFormatter.format(split))
-                            .font(.system(size: horizontalSizeClass == .regular ? 20 : 16, weight: .semibold, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundColor(.white.opacity(0.8))
+    @ViewBuilder private var roundConfirmation: some View {
+        if confirmingRound, let split = viewModel.lastRoundSplitTime {
+            let stacked = performance && isIPadLandscape && !areSplitsExpanded
+            Group {
+                if stacked {
+                    VStack(spacing: 10 * timerScale) {
+                        confirmationTitle
+                        confirmationTime(split)
+                        confirmationDelta
+                        undoRoundButton(expanded: true)
                     }
-
-                    if let delta = undoToastDelta {
-                        Text(TimeFormatter.roundComparison(delta, round: undoToastRoundNumber))
-                            .font(.system(size: horizontalSizeClass == .regular ? 18 : 14, weight: .medium, design: .rounded))
-                            .foregroundColor(completedRoundDeltaColor(delta))
+                } else {
+                    HStack(spacing: 8 * timerScale) {
+                        VStack(alignment: .leading, spacing: 3 * timerScale) {
+                            confirmationTitle
+                            HStack(alignment: .firstTextBaseline, spacing: 10 * timerScale) {
+                                confirmationTime(split)
+                                confirmationDelta
+                            }
+                        }
+                        Spacer(minLength: 0)
+                        undoRoundButton(expanded: false)
                     }
                 }
             }
-            Spacer()
-            Button(action: {
-                viewModel.undoLastRound()
-                dismissUndoToast()
-            }) {
-                Text("Undo")
-                    .font(.system(size: horizontalSizeClass == .regular ? 22 : 17, weight: .bold, design: .rounded))
-                    .foregroundColor(accentColorForTimerType)
-            }
+            .lineLimit(1).minimumScaleFactor(0.65)
+            .padding(.horizontal, 14 * timerScale)
+            .padding(.vertical, 7 * timerScale)
+            .background(Color(white: 0.145), in: RoundedRectangle(cornerRadius: 14 * timerScale))
+            .frame(maxWidth: performance ? .infinity : 420 * timerScale)
+            // Lift only the confirmation in tight layouts, leaving the clock and tap targets fixed.
+            .offset(y: needsConfirmationSpace ? -8 : 0)
         }
-        .padding(.horizontal, horizontalSizeClass == .regular ? 24 : 20)
-        .padding(.vertical, horizontalSizeClass == .regular ? 20 : 16)
-        .background(
-            RoundedRectangle(cornerRadius: horizontalSizeClass == .regular ? 16 : 14)
-                .fill(Color("CardBackground"))
-                .shadow(color: .black.opacity(0.4), radius: 8, x: 0, y: 4)
-        )
-        .frame(maxWidth: horizontalSizeClass == .regular ? 500 : .infinity)
-        .padding(.horizontal, 20)
+    }
+
+    private var needsConfirmationSpace: Bool {
+        if areSplitsExpanded { return true }
+        guard !performance else { return false }
+        return isIPadLandscape || (horizontalSizeClass == .regular && viewModel.progress != nil)
+    }
+
+    private var confirmationTitle: some View {
+        Label("ROUND \(viewModel.roundCount) LOGGED", systemImage: "checkmark")
+            .font(.system(size: 15.5 * timerScale, weight: .semibold))
+            .foregroundColor(.white.opacity(0.85))
+    }
+
+    private func confirmationTime(_ split: TimeInterval) -> some View {
+        Text(TimeFormatter.format(split))
+            .font(.system(size: 30 * timerScale, weight: .semibold)).monospacedDigit()
+            .accessibilityLabel(TimeFormatter.formatForVoiceOver(split))
+    }
+
+    @ViewBuilder private var confirmationDelta: some View {
+        if let difference = viewModel.latestCompletedRoundDelta {
+            let delta = difference.rounded(.towardZero)
+            Text(delta == 0 ? "Same time" : "\(Int(abs(delta)))s " + (delta < 0 ? "faster" : "slower"))
+                .font(.system(size: 16 * timerScale, weight: .semibold))
+                .foregroundColor(completedRoundDeltaColor(delta))
+                .accessibilityLabel(TimeFormatter.roundComparison(delta, round: viewModel.roundCount))
+                .accessibilityIdentifier("confirmationDelta")
+        }
+    }
+
+    private func undoRoundButton(expanded: Bool) -> some View {
+        Button {
+            guard let deadline = roundConfirmationDeadline, deadline > Date() else { return }
+            roundConfirmationDeadline = nil
+            viewModel.undoLastRound()
+        } label: {
+            Text("Undo")
+                .font(.system(size: 17 * timerScale, weight: .bold))
+                .foregroundColor(accentColorForTimerType)
+                .padding(.horizontal, 16 * timerScale)
+                .frame(maxWidth: expanded ? .infinity : nil, minHeight: 46 * timerScale)
+                .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12 * timerScale))
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Remove the last logged round")
     }
 
     // MARK: - Countdown View
@@ -420,7 +441,8 @@ struct TimerView: View {
                     }
                 }
             }
-            .overlay {
+            // The pause surface sits behind the confirmation so Undo receives its own taps.
+            .background {
                 if viewModel.state == .running {
                     Button(action: viewModel.pauseTapped) {
                         Color.clear.contentShape(Rectangle())
@@ -439,15 +461,25 @@ struct TimerView: View {
     private var logButton: some View {
         Button {
             viewModel.completeRound()
-            showRoundUndoToast(roundNumber: viewModel.roundCount)
+            roundConfirmationDeadline = Date().addingTimeInterval(5)
         } label: {
-            Label("Log Round", systemImage: "plus")
-                .font(actionFont).lineLimit(1).minimumScaleFactor(0.6)
-                .frame(maxWidth: .infinity, minHeight: actionHeight)
-                .background(accentColorForTimerType, in: RoundedRectangle(cornerRadius: 15 * timerScale))
-                .foregroundColor(.black)
+            HStack(spacing: 8 * timerScale) {
+                Text("Log Round")
+                Text(String(viewModel.roundCount))
+                    .font(.system(size: 24 * timerScale, weight: .bold))
+                    .monospacedDigit()
+                    .padding(.horizontal, 6 * timerScale)
+                    .frame(minWidth: 38 * timerScale, minHeight: 38 * timerScale)
+                    .background(.white.opacity(0.32), in: RoundedRectangle(cornerRadius: 10 * timerScale))
+            }
+            .font(actionFont).lineLimit(1).minimumScaleFactor(0.6)
+            .padding(.horizontal, 6 * timerScale)
+            .frame(maxWidth: .infinity, minHeight: actionHeight)
+            .background(accentColorForTimerType, in: RoundedRectangle(cornerRadius: 15 * timerScale))
+            .foregroundColor(.black)
         }
         .accessibilityLabel("Tap to complete round \(viewModel.roundCount + 1)")
+        .accessibilityValue(viewModel.roundCount == 1 ? "1 round logged" : "\(viewModel.roundCount) rounds logged")
     }
 
     // The engine also pauses during the five-second finish window. Only Undo applies then.
@@ -456,9 +488,8 @@ struct TimerView: View {
     }
 
     private var workoutHeader: some View {
-        let hasRounds = viewModel.timerType != .emom
         let compact = canvas.width < 600
-        let showCounter = hasRounds || (isLandscape && !performance)
+        let showCounter = viewModel.timerType == .emom && isLandscape && !performance
         let centerCounter = !compact && showCounter
         return VStack(spacing: 0) {
             HStack(spacing: 8) {
@@ -473,7 +504,7 @@ struct TimerView: View {
                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                 // Equal flexible sides keep the middle independent of the details label.
                 if centerCounter {
-                    counter
+                    intervalCounter
                 } else if viewModel.numSets > 1 {
                     setIndicator
                 }
@@ -497,7 +528,7 @@ struct TimerView: View {
                 }
                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing)
             }
-            if compact && showCounter { counter }
+            if compact && showCounter { intervalCounter }
         }
         .font(.system(size: 17 * timerScale, weight: .bold)).lineLimit(1).minimumScaleFactor(0.6)
     }
@@ -506,31 +537,57 @@ struct TimerView: View {
         Text("SET \(viewModel.currentSet) / \(viewModel.numSets)")
     }
 
-    private var counter: some View {
-        let interval = viewModel.timerType == .emom
-        return HStack(spacing: 8) {
-            Text(interval ? "\(viewModel.currentInterval) / \(viewModel.numIntervals)" : "\(viewModel.roundCount)")
-                .font(.system(size: (!interval || (isLandscape && !performance) ? 26 : performance ? 48 : 38) * timerScale, weight: .bold))
+    private var intervalCounter: some View {
+        HStack(spacing: 8) {
+            Text("\(viewModel.currentInterval) / \(viewModel.numIntervals)")
+                .font(.system(size: (isLandscape && !performance ? 26 : performance ? 48 : 38) * timerScale, weight: .bold))
                 .foregroundColor(accentColorForTimerType)
-            Text(interval ? (minuteIntervals ? "MINUTE" : "INTERVAL") : "ROUNDS LOGGED")
+            Text(minuteIntervals ? "MINUTE" : "INTERVAL")
                 .font(.system(size: 15 * timerScale, weight: .semibold))
                 .foregroundColor(.white.opacity(0.8))
         }
         .monospacedDigit().lineLimit(1).minimumScaleFactor(0.55)
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(interval ? "intervalCounter" : "roundsLogged")
+        .accessibilityIdentifier("intervalCounter")
     }
 
     private var clockReference: String {
         switch viewModel.timerType {
         case .forTime:
-            return "Set elapsed · " + (viewModel.configuration.timeCapSeconds.map { TimeFormatter.format(Double($0)) + " cap" } ?? "No cap")
+            return viewModel.configuration.timeCapSeconds.map { "Set elapsed · " + TimeFormatter.format(Double($0)) + " cap" } ?? ""
         case .amrap: return "Set remaining"
         case .emom: return minuteIntervals ? "Minute remaining" : "Interval remaining"
         }
     }
 
     private var clockDisplay: some View {
+        let reserveSplit = !performance && viewModel.timerType != .emom
+        // Keep the split close to the clock even when there is no ring.
+        let faceLimit = canvas.width * (viewModel.progress == nil ? 0.42 : 0.92)
+        return VStack(spacing: 8 * timerScale) {
+            clockFace
+                .frame(maxHeight: reserveSplit ? faceLimit : .infinity)
+                .allowsHitTesting(canResumeClock)
+            if reserveSplit {
+                Color.clear
+                    .frame(height: 76 * timerScale)
+                    .allowsHitTesting(false)
+                    .overlay {
+                        if confirmingRound {
+                            roundConfirmation
+                        } else if let split = viewModel.lastRoundSplitTime {
+                            metric("LAST ROUND", TimeFormatter.format(split))
+                                .accessibilityElement(children: .combine)
+                                .accessibilityIdentifier("lastRoundSplit")
+                                .allowsHitTesting(false)
+                        }
+                    }
+            }
+        }
+        .frame(maxHeight: .infinity)
+    }
+
+    private var clockFace: some View {
         GeometryReader { proxy in
             let size = proxy.size
             let ring = !performance && !isLandscape && viewModel.progress != nil
@@ -546,9 +603,11 @@ struct TimerView: View {
                         .accessibilityHidden(true)
                 }
                 VStack(spacing: 4) {
-                    Text(styledReference)
-                        .font(.system(size: min(17 * timerScale, max(12, digits * 0.16)), weight: .semibold))
-                        .foregroundColor(.white.opacity(0.78))
+                    if !displayReference.isEmpty {
+                        Text(styledReference)
+                            .font(.system(size: min(17 * timerScale, max(12, digits * 0.16)), weight: .semibold))
+                            .foregroundColor(.white.opacity(0.78))
+                    }
                     Text(viewModel.timeText)
                         .font(.system(size: digits, weight: .bold, design: .rounded))
                         .monospacedDigit()
@@ -591,9 +650,18 @@ struct TimerView: View {
         }
     }
 
-    private var metrics: some View {
+    @ViewBuilder private var metrics: some View {
+        if confirmingRound {
+            roundConfirmation
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            workoutMetrics.allowsHitTesting(false)
+        }
+    }
+
+    private var workoutMetrics: some View {
         VStack(spacing: 12 * timerScale) {
-            if viewModel.timerType == .emom { counter }
+            if viewModel.timerType == .emom { intervalCounter }
             if performance {
                 let emom = viewModel.timerType == .emom
                 let left = Double(viewModel.configuration.totalDurationSeconds ?? 0) - viewModel.getCurrentElapsed()
@@ -656,7 +724,9 @@ struct TimerView: View {
     }
 
     private var displayReference: String {
-        return (viewModel.state == .paused ? "PAUSED · " : "") + clockReference.uppercased()
+        let reference = clockReference.uppercased()
+        guard viewModel.state == .paused else { return reference }
+        return reference.isEmpty ? "PAUSED" : "PAUSED · " + reference
     }
 
     private var styledReference: AttributedString {
@@ -706,11 +776,10 @@ struct TimerView: View {
             .controlSize(.large)
         } else if viewModel.state == .running {
             if viewModel.manualTransition != nil { finishRecovery }
-            if showUndoToast { undoToastContent }
             HStack(spacing: 12 * timerScale) {
                 if viewModel.timerType != .emom { logButton }
                 action(viewModel.currentSet < viewModel.numSets ? "Finish Set" : "Finish Workout") {
-                    dismissUndoToast()
+                    roundConfirmationDeadline = nil
                     viewModel.requestManualFinish()
                 }
             }
