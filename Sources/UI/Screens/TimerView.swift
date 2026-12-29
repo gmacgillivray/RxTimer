@@ -60,7 +60,7 @@ struct TimerView: View {
 
             if let sets = viewModel.pendingFinishSets {
                 pendingFinishView(sets)
-            } else if viewModel.state == .resting {
+            } else if viewModel.state == .resting || viewModel.isRestPaused {
                 restPeriodView
             } else if viewModel.state == .countdown || viewModel.state == .countdownPaused {
                 countdownView
@@ -380,13 +380,22 @@ struct TimerView: View {
                 let scale = min(timerScale, size.height / 245)
                 let digits = min(size.width * (isLandscape ? 0.25 : 0.33), size.height * 0.49)
                 VStack(spacing: min(size.height * 0.035, 14 * scale)) {
-                    Text("REST REMAINING")
+                    Text(viewModel.isRestPaused ? "REST PAUSED" : "REST REMAINING")
                         .font(.system(size: 16 * scale, weight: .semibold))
                         .tracking(1.4 * scale)
                         .foregroundColor(.white.opacity(0.78))
                     Text(viewModel.restTimeText)
                         .font(.system(size: digits, weight: .bold, design: .rounded))
                         .monospacedDigit()
+                        .overlay {
+                            if viewModel.isRestPaused {
+                                Image(systemName: "play.fill")
+                                    .font(.system(size: 25 * scale, weight: .bold))
+                                    .padding(16 * scale)
+                                    .background(.black.opacity(0.8), in: Circle())
+                                    .overlay(Circle().strokeBorder(.white.opacity(0.45), lineWidth: 2))
+                            }
+                        }
                         .accessibilityLabel("Rest Time Remaining: \(viewModel.restTimeText)")
                     ProgressView(value: viewModel.restProgress)
                         .tint(accentColorForTimerType)
@@ -405,19 +414,35 @@ struct TimerView: View {
                 }
                 .lineLimit(1).minimumScaleFactor(0.5)
                 .frame(width: size.width, height: size.height)
+                .overlay {
+                    Button(action: viewModel.isRestPaused ? viewModel.resumeTapped : viewModel.pauseTapped) {
+                        Color.clear.contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(viewModel.isRestPaused ? "Resume rest" : "Pause rest")
+                    .accessibilityValue(viewModel.restTimeText)
+                }
             }
 
-            HStack(spacing: 12 * timerScale) {
-                if viewModel.manualTransition != nil {
-                    transitionUndo
-                }
-                action("Skip Rest", color: accentColorForTimerType, ink: .black, perform: viewModel.skipRest)
-                    .accessibilityLabel("Skip Rest and Start Next Set")
+            if viewModel.isRestPaused {
+                workoutActions
+            } else {
+                restActions
             }
         }
         .padding(.horizontal, horizontalSizeClass == .regular ? 28 * timerScale : 12)
         .padding(.top, 14 * timerScale)
         .padding(.bottom, viewModel.timerType == .emom ? 24 * timerScale : 8)
+    }
+
+    private var restActions: some View {
+        HStack(spacing: 12 * timerScale) {
+            if viewModel.manualTransition != nil {
+                transitionUndo
+            }
+            action("Skip Rest", color: accentColorForTimerType, ink: .black, perform: viewModel.skipRest)
+                .accessibilityLabel("Skip Rest and Start Next Set")
+        }
     }
 
     private var finishUndoLabel: some View {

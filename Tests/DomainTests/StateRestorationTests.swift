@@ -616,3 +616,44 @@ extension StateRestorationTests {
         }
     }
 }
+
+extension StateRestorationTests {
+    func testPauseRestAcrossModesAndReload() throws {
+        for mode in TimerType.allCases {
+            var now = Date()
+            let config = TimerConfiguration(timerType: mode, durationSeconds: 60, numIntervals: 1,
+                                            intervalDurationSeconds: 60, numSets: 2, restDurationSeconds: 30)
+            let engine = TimerEngine(configuration: config, restoredState: nil, now: { now })
+            let vm = TimerViewModel(configuration: config, stateManager: stateManager, engine: engine)
+            defer { vm.resetTapped() }
+            vm.startTapped()
+            vm.skipCountdown()
+            now.addTimeInterval(10)
+            vm.completeSetTapped()
+            XCTAssertEqual(vm.state, .resting)
+            now.addTimeInterval(7.25)
+            vm.pauseTapped()
+            now.addTimeInterval(90)
+            engine.tick()
+            XCTAssertEqual(vm.state, .paused)
+            XCTAssertEqual(vm.restTimeText, "00:23")
+            let saved = try XCTUnwrap(stateManager.loadState())
+            XCTAssertEqual(saved.progress?.restElapsed, 7.25)
+            let restored = TimerEngine(configuration: config, restoredState: saved, now: { now })
+            let resumed = TimerViewModel(configuration: config, restoredState: saved,
+                                         stateManager: stateManager, engine: restored)
+            defer { resumed.resetTapped() }
+            XCTAssertEqual(resumed.restTimeText, "00:23")
+            resumed.resumeTapped()
+            XCTAssertEqual(resumed.restTimeText, "00:23")
+            now.addTimeInterval(22)
+            restored.tick()
+            XCTAssertEqual(resumed.state, .resting)
+            now.addTimeInterval(0.75)
+            restored.tick()
+            XCTAssertEqual(resumed.state, .running)
+            XCTAssertEqual(resumed.currentSet, 2)
+            XCTAssertEqual(resumed.getSetDurations().map(\.restTime), [30])
+        }
+    }
+}

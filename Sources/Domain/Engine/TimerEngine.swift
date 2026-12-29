@@ -311,6 +311,17 @@ public final class TimerEngine {
             changeState(.paused)
             stopDisplayLink()
             delegate?.timerDidEmit(event: .pause)
+        } else if state == .resting {
+            let timestamp = now()
+            acceptSetTransition()
+            handleRestTick(at: timestamp)
+            guard state == .resting, let start = restStartTime else { return }
+            restAccumulated += timestamp.timeIntervalSince(start)
+            restStartTime = nil
+            isRestPaused = true
+            changeState(.paused)
+            stopDisplayLink()
+            delegate?.timerDidEmit(event: .pause)
         } else if state == .countdown {
             // Pause logic for countdown
             if let startTime = startWallTime {

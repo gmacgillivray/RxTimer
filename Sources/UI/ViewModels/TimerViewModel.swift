@@ -35,6 +35,14 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
         return sets
     }
 
+    var isRestPaused: Bool { state == .paused && engine.restElapsedForRecovery != nil }
+
+    private func refreshRestClock() {
+        guard let elapsed = engine.restElapsedForRecovery else { return }
+        let remaining = Double(configuration.restDurationSeconds ?? 0) - elapsed
+        restTimeText = formatTime(ceil(max(0, remaining)))
+    }
+
     var restProgress: Double {
         guard let rest = configuration.restDurationSeconds, rest > 0 else { return 0 }
         return min(1, max(0, 1 - engine.getRestElapsed() / Double(rest)))
@@ -191,6 +199,7 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
         }
 
         self.engine.delegate = self
+        refreshRestClock()
 
         // Setup background/foreground notifications for state saving
         setupLifecycleObservers()
@@ -555,9 +564,7 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
             currentInterval = 1
         }
 
-        if newState == .resting {
-            restTimeText = formatTime(Double(configuration.restDurationSeconds ?? 0))
-        }
+        if newState == .resting || newState == .paused { refreshRestClock() }
         if movedToNextSet && newState == .running && !restoringRounds {
             currentRoundTimeText = "00:00"
             throttler.resetAll()
