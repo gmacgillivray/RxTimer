@@ -5,6 +5,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    private var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
     private let surface = Color(white: 0.105)
     private let secondary = Color(white: 0.69)
     private let accent = TimerType.forTime.summaryAccent
@@ -16,7 +17,7 @@ struct SettingsView: View {
             let tight = geometry.size.height < 690
             VStack(spacing: 0) {
                 HStack {
-                    Text("Settings").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                    Text("Settings").font(phone ? .system(size: 30, weight: .bold) : .largeTitle.bold()).accessibilityAddTraits(.isHeader)
                     Spacer()
                     Button { dismiss() } label: {
                         Image(systemName: "xmark")
@@ -27,31 +28,34 @@ struct SettingsView: View {
                     .accessibilityLabel("Close settings")
                 }
                 .padding(.bottom, tight ? 12 : 18)
-                Divider()
+                if !phone { Divider() }
                 GeometryReader { content in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
-                            sectionTitle("Default clock view").padding(.top, tight ? 16 : 23)
-                            if content.size.width < 430 || typeSize.isAccessibilitySize {
+                            sectionTitle("Default clock view").padding(.top, phone ? 9 : tight ? 16 : 23)
+                            if content.size.width < (phone ? 310 : 430) || typeSize.isAccessibilitySize {
                                 VStack(spacing: 14) { clockChoices }
                             } else {
-                                HStack(spacing: 14) { clockChoices }
+                                HStack(spacing: phone ? 10 : 14) { clockChoices }
                             }
-                            Text("Applies to new workouts and repeats. Switching views during a workout only affects that session.")
+                            Text(phone
+                                 ? "Starts new and repeated workouts in this view. You can switch views during a workout."
+                                 : "Applies to new workouts and repeats. Switching views during a workout only affects that session.")
                                 .font(.subheadline)
                                 .foregroundColor(secondary)
                                 .lineSpacing(3)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .padding(.top, 12)
-                            Spacer(minLength: tight ? 15 : 20)
+                            if phone { Color.clear.frame(height: 28) }
+                            else { Spacer(minLength: tight ? 15 : 20) }
                             sectionTitle("Sound & haptics")
-                            feedback(rowHeight: tight ? 61 : 71)
+                            feedback(rowHeight: phone ? 62 : tight ? 61 : 71)
                         }
-                        .frame(minHeight: content.size.height)
+                        .frame(minHeight: content.size.height, alignment: phone ? .top : .center)
                     }
                 }
             }
-            .padding(inset)
+            .padding(phone ? 16 : inset)
         }
         .frame(idealHeight: 700)
         .background(Color(white: 0.027).ignoresSafeArea())
@@ -113,26 +117,29 @@ struct SettingsView: View {
         } label: {
             VStack(spacing: 11) {
                 HStack {
-                    Text(title).font(.body.weight(.semibold))
+                    Text(title)
+                        .font(phone && !typeSize.isAccessibilitySize ? .system(size: 16, weight: .semibold) : .body.weight(.semibold))
+                        .lineLimit(phone && !typeSize.isAccessibilitySize ? 1 : nil)
+                        .minimumScaleFactor(0.8)
                     Spacer(minLength: 4)
                     Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                         .foregroundColor(selected ? accent : Color(white: 0.48))
-                        .font(.system(size: 22))
+                        .font(.system(size: phone ? 19 : 22))
                 }
                 VStack(spacing: 0) {
                     Text("03:24")
-                        .font(.system(size: performance ? 38 : 57, weight: .bold, design: .rounded))
+                        .font(.system(size: phone ? (performance ? 32 : 43) : performance ? 38 : 57, weight: .bold, design: .rounded))
                         .monospacedDigit()
                     if performance {
                         HStack(spacing: 0) {
-                            split("THIS ROUND", time: "00:31")
+                            split(phone ? "CURRENT" : "THIS ROUND", time: "00:31")
                             Divider().frame(height: 26)
-                            split("LAST ROUND", time: "00:48")
+                            split(phone ? "LAST" : "LAST ROUND", time: "00:48")
                         }
                         .padding(.top, 3)
                     }
                 }
-                .frame(maxWidth: .infinity, minHeight: 94)
+                .frame(maxWidth: .infinity, minHeight: phone ? 80 : 94)
                 .accessibilityHidden(true)
                 // Both previews show 3:24 of a ten-minute workout.
                 GeometryReader { track in
@@ -143,7 +150,7 @@ struct SettingsView: View {
                 }
                 .frame(height: 4)
             }
-            .padding(16)
+            .padding(phone ? 12 : 16)
             .background(selected ? accent.opacity(0.12) : surface, in: RoundedRectangle(cornerRadius: 18))
             .overlay {
                 RoundedRectangle(cornerRadius: 18)
@@ -160,7 +167,7 @@ struct SettingsView: View {
     private func split(_ title: String, time: String) -> some View {
         VStack(spacing: 3) {
             Text(title).font(.system(size: 9, weight: .semibold)).foregroundColor(secondary)
-            Text(time).font(.system(size: 17, weight: .semibold))
+            Text(time).font(.system(size: phone ? 14 : 17, weight: .semibold))
         }
         .frame(maxWidth: .infinity)
     }

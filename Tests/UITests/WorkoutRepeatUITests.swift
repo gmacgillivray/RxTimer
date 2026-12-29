@@ -553,6 +553,30 @@ extension WorkoutRepeatUITests {
 }
 
 extension WorkoutRepeatUITests {
+    func testPhoneSettingsClockChoices() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
+        let app = XCUIApplication()
+        XCUIDevice.shared.orientation = .portrait
+        app.launch()
+        app.buttons["Settings"].tap()
+        let clock = app.buttons["Clock"]
+        let performance = app.buttons["Performance"]
+        XCTAssertTrue(clock.waitForExistence(timeout: 5))
+        let original = performance.isSelected ? performance : clock
+        for choice in [clock, performance] {
+            choice.tap()
+            XCTAssertTrue(choice.isSelected)
+            XCTAssertNotEqual(clock.isSelected, performance.isSelected)
+            XCTAssertLessThan(clock.frame.maxX, performance.frame.minX)
+            for label in ["Sound effects", "Countdown beeps", "Haptic feedback"] {
+                XCTAssertTrue(app.switches[label].firstMatch.isHittable)
+            }
+            attachScreenshot("Settings" + choice.label)
+        }
+        original.tap()
+        app.buttons["Close settings"].tap()
+    }
+
     func testSettingsFeedbackAndRotation() {
         let app = XCUIApplication()
         XCUIDevice.shared.orientation = .portrait
