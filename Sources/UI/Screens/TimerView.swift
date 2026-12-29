@@ -165,15 +165,23 @@ struct TimerView: View {
             }
             .lineLimit(1).minimumScaleFactor(0.65)
             .padding(.horizontal, 14 * timerScale)
-            .padding(.vertical, 8 * timerScale)
+            .padding(.vertical, 7 * timerScale)
             .background(Color(white: 0.145), in: RoundedRectangle(cornerRadius: 14 * timerScale))
             .frame(maxWidth: performance ? .infinity : 420 * timerScale)
+            // Lift only the confirmation in tight layouts, leaving the clock and tap targets fixed.
+            .offset(y: needsConfirmationSpace ? -8 : 0)
         }
+    }
+
+    private var needsConfirmationSpace: Bool {
+        if areSplitsExpanded { return true }
+        guard !performance else { return false }
+        return isIPadLandscape || (horizontalSizeClass == .regular && viewModel.progress != nil)
     }
 
     private var confirmationTitle: some View {
         Label("ROUND \(viewModel.roundCount) LOGGED", systemImage: "checkmark")
-            .font(.system(size: 14 * timerScale, weight: .semibold))
+            .font(.system(size: 15.5 * timerScale, weight: .semibold))
             .foregroundColor(.white.opacity(0.85))
     }
 
@@ -458,10 +466,11 @@ struct TimerView: View {
             HStack(spacing: 8 * timerScale) {
                 Text("Log Round")
                 Text(String(viewModel.roundCount))
+                    .font(.system(size: 24 * timerScale, weight: .bold))
                     .monospacedDigit()
                     .padding(.horizontal, 6 * timerScale)
-                    .frame(minWidth: 31 * timerScale, minHeight: 31 * timerScale)
-                    .background(.black.opacity(0.13), in: RoundedRectangle(cornerRadius: 8 * timerScale))
+                    .frame(minWidth: 38 * timerScale, minHeight: 38 * timerScale)
+                    .background(.white.opacity(0.32), in: RoundedRectangle(cornerRadius: 10 * timerScale))
             }
             .font(actionFont).lineLimit(1).minimumScaleFactor(0.6)
             .padding(.horizontal, 6 * timerScale)
