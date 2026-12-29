@@ -13,6 +13,7 @@ struct WorkoutHistoryView: View {
     @State private var deleteFailed = false
 
     let onRepeat: (TimerConfiguration) -> Void
+    private var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
 
     private var filtered: [Workout] {
         guard let filter else { return Array(workouts) }
@@ -66,10 +67,10 @@ struct WorkoutHistoryView: View {
     }
 
     private func browser(_ rows: [Workout], wide: Bool, selected: Workout?) -> some View {
-        let inset: CGFloat = wide ? 22 : 30
+        let inset: CGFloat = phone ? 16 : wide ? 22 : 30
         return VStack(spacing: 0) {
             HStack {
-                Text("History").font(.system(size: 36, weight: .bold)).accessibilityAddTraits(.isHeader)
+                Text("History").font(.system(size: phone ? 30 : 36, weight: .bold)).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button { dismiss() } label: {
                     Image(systemName: "xmark")
@@ -79,7 +80,7 @@ struct WorkoutHistoryView: View {
                 }
                 .accessibilityLabel("Close history")
             }
-            .padding(.vertical, 16)
+            .padding(.vertical, phone ? 10 : 16)
             .padding(.horizontal, inset)
 
             HStack(spacing: 3) {
@@ -109,11 +110,11 @@ struct WorkoutHistoryView: View {
             selection = nil
         } label: {
             Text(mode?.displayName ?? "All")
-                .font(.system(size: 16, weight: .semibold))
+                .font(.system(size: phone ? 15 : 16, weight: .semibold))
                 .lineLimit(1).minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, minHeight: 40)
                 .foregroundColor(mode == filter ? .black : .white)
-                .background(mode == filter ? Color.white : .clear, in: RoundedRectangle(cornerRadius: 10))
+                .background(mode == filter ? (phone ? historyColor(mode) : Color.white) : .clear, in: RoundedRectangle(cornerRadius: 10))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -125,17 +126,17 @@ struct WorkoutHistoryView: View {
         let list = List {
             ForEach(groups.keys.sorted(by: >), id: \.self) { day in
                 dateHeading(day)
-                    .listRowInsets(EdgeInsets(top: 14, leading: inset, bottom: 10, trailing: inset))
+                    .listRowInsets(EdgeInsets(top: phone ? 7 : 14, leading: inset, bottom: phone ? 6 : 10, trailing: inset))
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                 ForEach(groups[day] ?? [], id: \.objectID) { workout in
                     Button { selection = workout.objectID } label: {
-                        WorkoutHistoryRow(workout: workout, compact: selected != nil, selected: selected == workout)
+                        WorkoutHistoryRow(workout: workout, phone: phone, compact: selected != nil, selected: selected == workout)
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("historyRow-\(workout.timerType ?? "unknown")")
                     .accessibilityAddTraits(selected == workout ? .isSelected : [])
-                    .listRowInsets(EdgeInsets(top: 0, leading: inset, bottom: 8, trailing: inset))
+                    .listRowInsets(EdgeInsets(top: 0, leading: inset, bottom: phone ? 6 : 8, trailing: inset))
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .swipeActions {
@@ -188,6 +189,7 @@ struct WorkoutHistoryView: View {
 
 private struct WorkoutHistoryRow: View {
     let workout: Workout
+    let phone: Bool
     let compact: Bool
     let selected: Bool
 
@@ -211,6 +213,14 @@ private struct WorkoutHistoryRow: View {
     var body: some View {
         let summary = workout.savedSummary
         let (score, label) = result(summary)
+        if phone {
+            phoneRow(summary: summary, score: score, unit: label)
+        } else {
+            tabletRow(summary: summary, score: score, label: label)
+        }
+    }
+
+    private func tabletRow(summary: WorkoutSummaryData?, score: String, label: String) -> some View {
         GeometryReader { proxy in
             let compact = proxy.size.width < 570
             let small = proxy.size.width < 385
@@ -266,4 +276,63 @@ private struct WorkoutHistoryRow: View {
         .monospacedDigit()
         .accessibilityElement(children: .combine)
     }
+
+    private func configurationText(_ c: TimerConfiguration) -> String {
+        func duration(_ seconds: Int) -> String {
+            seconds % 60 == 0 ? "\(seconds / 60) min" : clock(Double(seconds))
+        }
+        let sets = c.numSets > 1 ? "\(c.numSets) × " : ""
+        switch c.timerType {
+        case .forTime:
+            let prefix = c.numSets > 1 ? "\(c.numSets) sets · " : ""
+            return prefix + (c.timeCapSeconds.map { duration($0) + " cap" } ?? "No cap")
+        case .amrap:
+            guard let seconds = c.durationSeconds else { return "" }
+            return sets + duration(seconds)
+        case .emom:
+            guard let count = c.numIntervals, let interval = c.intervalDurationSeconds else { return "" }
+            return sets + "\(count) × \(interval)s"
+        }
+    }
+
+    private func phoneRow(summary: WorkoutSummaryData?, score: String, unit: String) -> some View {
+        return HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 7) {
+                    Text(mode?.displayName ?? "Workout").font(.system(size: 18, weight: .bold)).foregroundColor(
+                        historyColor(mode))
+                    if !workout.wasCompleted {
+                        Text("Ended early").font(.system(size: 12, weight: .medium)).foregroundColor(
+                            .white.opacity(0.86)
+                        ).padding(.horizontal, 6).padding(.vertical, 2).background(
+                            .white.opacity(0.09), in: Capsule())
+                    }
+                }
+                if let c = summary?.configuration {
+                    Text(configurationText(c)).font(.system(size: 14, weight: .medium)).foregroundColor(
+                        .white.opacity(0.87))
+                }
+                HStack(spacing: 5) {
+                    if let date = workout.timestamp {
+                        Text(date, style: .time)
+                        Text("·")
+                    }
+                    Text(clock(workout.totalDurationSeconds) + " total")
+                }.font(.system(size: 13)).foregroundColor(.white.opacity(0.64))
+            }
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: 1) {
+                Text(score).font(.system(size: 27, weight: .bold, design: .rounded)).foregroundColor(.white)
+                Text(unit).font(.system(size: 13, weight: .medium)).foregroundColor(.white.opacity(0.7))
+            }
+            Image(systemName: "chevron.right").accessibilityHidden(true).font(.system(size: 12, weight: .semibold))
+                .foregroundColor(.white.opacity(0.43))
+        }.lineLimit(1).minimumScaleFactor(0.88).monospacedDigit().padding(.horizontal, 14).frame(minHeight: 82)
+            .background(Color(white: 0.105), in: RoundedRectangle(cornerRadius: 15)).accessibilityElement(
+                children: .combine)
+    }
+}
+
+private func historyColor(_ mode: TimerType?) -> Color {
+    mode == .emom ? Color(red: 0.72, green: 0.56, blue: 1) : mode?.summaryAccent ?? .white
 }
