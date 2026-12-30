@@ -80,6 +80,7 @@ struct LiveSplitsPanel: View {
     let roundSplitSets: [[RoundSplitData]]
     let currentSet: Int
     let accentColor: Color
+    let bottomInset: CGFloat
     let isExpanded: Bool
     let onToggle: () -> Void
 
@@ -104,7 +105,10 @@ struct LiveSplitsPanel: View {
                 Button(action: onToggle) {
                     Label("Splits", systemImage: isExpanded ? "chevron.down" : "list.bullet")
                         .font(.system(size: isExpanded && pad ? 21 : 16, weight: .bold))
+                        // The material extends under the home indicator. Keep the full safe tap area.
+                        .offset(y: isExpanded ? 0 : bottomInset / 2)
                         .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .tint(accentColor)
                 .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
