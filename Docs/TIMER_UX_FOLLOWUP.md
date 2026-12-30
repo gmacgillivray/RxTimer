@@ -1,5 +1,11 @@
 # Timer setup, workout, and summary follow-up
 
+## Active timer follow-up after PR #58
+
+- [x] **W6 · Align countdown typography.** Use a semibold system heading and higher-contrast “Skip countdown” label. Preserve the rounded, bold monospaced digits.
+- [x] **W7 · Center Splits vertically.** Offset the collapsed icon and label by half the bottom safe area to center them in the visible material. Keep the 44-point control in the safe area and leave the expanded table unchanged.
+- [x] **W8 · End Early below the workout name.** Use white text at 86% opacity with a 44-point minimum target during intermediate sets and live rest. Keep the set count and clock in place. Single and final sets retain Finish Workout. Paused screens retain End Workout. End Early accepts a pending Finish Set and opens the five-second workout confirmation. Undo returns to the live timeline, including any set boundary crossed during confirmation. A confirmed finish during rest records rest only through the tap and preserves completed splits.
+
 ## iPhone improvement plan after PR #49
 
 Status — H1 and W1 shipped in PR #50. W2–W4 shipped in PR #51. W5 uses contextual finish labels. These items come from the iPhone 17e walkthrough and athlete feedback. They supersede the earlier proposals below where they differ. No production change is approved by this list.

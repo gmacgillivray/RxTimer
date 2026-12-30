@@ -33,6 +33,12 @@ struct TimerView: View {
     }
 
     var body: some View {
+        GeometryReader { viewport in
+            timerContent(bottomInset: viewport.safeAreaInsets.bottom)
+        }
+    }
+
+    private func timerContent(bottomInset: CGFloat) -> some View {
         GeometryReader { geo in
         ZStack {
             // PERFORMANCE: Cache gradient backgrounds using .drawingGroup()
@@ -80,6 +86,7 @@ struct TimerView: View {
                     roundSplitSets: areSplitsExpanded ? viewModel.liveRoundSplitSets : [],
                     currentSet: viewModel.currentSet,
                     accentColor: accentColorForTimerType,
+                    bottomInset: bottomInset,
                     isExpanded: areSplitsExpanded
                 ) {
                     withAnimation {
@@ -230,7 +237,7 @@ struct TimerView: View {
             Spacer(minLength: 0)
 
             Text(viewModel.state == .countdownPaused ? "Paused" : "Get Ready")
-                .font(.system(size: titleSize, weight: .bold, design: .rounded))
+                .font(.system(size: titleSize, weight: .semibold))
                 .foregroundColor(.white)
                 .textCase(.uppercase)
 
@@ -260,10 +267,10 @@ struct TimerView: View {
                     HStack(spacing: 6) {
                         Image(systemName: "forward.fill")
                             .font(.system(size: 14, weight: .semibold))
-                        Text("Tap to Skip")
-                            .font(.system(size: 16, weight: .medium, design: .rounded))
+                        Text("Skip countdown")
+                            .font(.system(size: 16, weight: .medium))
                     }
-                    .foregroundColor(.white.opacity(0.5))
+                    .foregroundColor(.white.opacity(0.78))
                     .padding(.horizontal, 20)
                     .padding(.vertical, 10)
                 }
