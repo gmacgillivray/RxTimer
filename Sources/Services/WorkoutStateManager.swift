@@ -39,7 +39,7 @@ final class WorkoutStateManager {
             let state = try decoder.decode(WorkoutState.self, from: data)
 
             // Don't restore countdown states - they're transient and meaningless after app restart
-            if state.state == .countdown {
+            if state.state == .countdown || state.state == .countdownPaused {
                 clearState()
                 return nil
             }

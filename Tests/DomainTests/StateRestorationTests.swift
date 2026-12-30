@@ -727,3 +727,24 @@ extension StateRestorationTests {
         XCTAssertEqual(engine.getCurrentElapsed(), 2)
     }
 }
+
+extension StateRestorationTests {
+    func testCountdownNeverRestoresOrArchives() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = PersistenceController(inMemory: true)
+        let config = TimerConfiguration(timerType: .forTime)
+        for phase in [TimerState.countdown, .countdownPaused] {
+            for age in [0.0, 7200.0] {
+                let snapshot = WorkoutState(configuration: config, state: phase,
+                                            lastUpdateTimestamp: Date().addingTimeInterval(-age))
+                WorkoutStateManager(userDefaults: defaults, persistence: store).saveState(snapshot)
+                let reader = WorkoutStateManager(userDefaults: defaults, persistence: store)
+                XCTAssertNil(reader.loadState())
+                XCTAssertNil(defaults.data(forKey: "com.workoutTimer.activeWorkoutState"))
+                XCTAssertTrue(store.fetchAllWorkouts().isEmpty)
+            }
+        }
+    }
+}
