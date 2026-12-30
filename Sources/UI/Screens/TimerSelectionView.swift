@@ -61,8 +61,9 @@ struct TimerSelectionView: View {
             .navigationTitle("RxTimer")
             .navigationBarTitleDisplayMode(isCompactWidth ? .inline : .large)
             .toolbar {
-                if isCompactWidth {
-                    ToolbarItem(placement: .principal) {
+                // Keep the toolbar item unconditional for iOS 15's ToolbarContentBuilder.
+                ToolbarItem(placement: .principal) {
+                    if isCompactWidth {
                         Text("RxTimer").font(.title3.bold()).accessibilityAddTraits(.isHeader)
                     }
                 }

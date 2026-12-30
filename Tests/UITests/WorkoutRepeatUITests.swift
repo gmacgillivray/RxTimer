@@ -10,6 +10,8 @@ final class WorkoutRepeatUITests: XCTestCase {
         let app = XCUIApplication()
         defer { XCUIDevice.shared.orientation = .portrait }
         XCUIDevice.shared.orientation = .landscapeLeft
+        // Mask leftover simulator recovery data for this Home-only launch.
+        app.launchArguments += ["-com.workoutTimer.activeWorkoutState", "none"]
         app.launch()
         let titles = ["FOR TIME", "AMRAP", "EMOM"].map { app.staticTexts[$0].firstMatch }
         XCTAssertTrue(titles[0].waitForExistence(timeout: 8))
@@ -872,5 +874,24 @@ extension WorkoutRepeatUITests {
         XCTAssertFalse(end.exists)
         endWorkout(in: app)
         finishAndReturnHome(in: app)
+    }
+}
+
+extension WorkoutRepeatUITests {
+    func testHomeToolbarDestinations() {
+        let app = XCUIApplication()
+        XCUIDevice.shared.orientation = .portrait
+        // Mask leftover simulator recovery data for this Home-only launch.
+        app.launchArguments += ["-com.workoutTimer.activeWorkoutState", "none"]
+        app.launch()
+        let settings = app.buttons["Settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.navigationBars.firstMatch.staticTexts["RxTimer"].firstMatch.exists)
+        settings.tap()
+        app.buttons["Close settings"].tap()
+        app.buttons["Workout History"].tap()
+        app.buttons["Close history"].tap()
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["FOR TIME"].firstMatch.isHittable)
     }
 }
