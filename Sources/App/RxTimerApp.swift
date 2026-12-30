@@ -3,7 +3,7 @@ import SwiftUI
 @main
 struct RxTimerApp: App {
     @Environment(\.scenePhase) private var scenePhase
-    let persistenceController = PersistenceController.shared
+    @StateObject private var persistenceController = PersistenceController.shared
 
     init() {
         // Configure app appearance
@@ -12,19 +12,38 @@ struct RxTimerApp: App {
 
     var body: some Scene {
         WindowGroup {
-            MainContainerView()
-                .environment(\.managedObjectContext, persistenceController.container.viewContext)
-                .task(id: scenePhase) {
-                    guard scenePhase == .active else { return }
-                    while !Task.isCancelled {
-                        persistenceController.retryPendingWorkouts()
-                        do {
-                            try await Task.sleep(nanoseconds: 15_000_000_000)
-                        } catch {
-                            return
+            if persistenceController.storeUnavailable {
+                ScrollView {
+                    VStack(spacing: 20) {
+                        Text("Can’t open workout history")
+                            .font(.title2.bold())
+                            .accessibilityAddTraits(.isHeader)
+                        Text("RxTimer couldn’t open its saved data. Check your available storage and try again. If this continues, keep the app installed to protect your data.")
+                        Button("Try Again", action: persistenceController.retryLoadingHistory)
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.large)
+                    }
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 480)
+                    .padding(32)
+                    .frame(maxWidth: .infinity)
+                }
+                .preferredColorScheme(.dark)
+            } else {
+                MainContainerView()
+                    .environment(\.managedObjectContext, persistenceController.container.viewContext)
+                    .task(id: scenePhase) {
+                        guard scenePhase == .active else { return }
+                        while !Task.isCancelled {
+                            persistenceController.retryPendingWorkouts()
+                            do {
+                                try await Task.sleep(nanoseconds: 15_000_000_000)
+                            } catch {
+                                return
+                            }
                         }
                     }
-                }
+            }
         }
     }
 
