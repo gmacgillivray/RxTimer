@@ -96,6 +96,7 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
     private var roundTracker: RoundTracker
     private var checkpoint: WorkoutState?
     var manualTransition: TimerEngine.ManualTransition? { engine.pendingTransition }
+    var liveInstant: Date { engine.liveInstant }
     var undoSeconds: Int { engine.undoSeconds }
 
     // Project the checkpoint without publishing a result or including rest in the work clock.
@@ -399,7 +400,7 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
     private func saveState() {
         guard state != .idle && state != .finished else { return }
 
-        if let transition = engine.pendingTransition, var prior = checkpoint {
+        if let transition = engine.transitionForRecovery, var prior = checkpoint {
             prior.manualTransition = transition
             checkpoint = prior
             stateManager.saveState(prior)
@@ -474,7 +475,7 @@ final class TimerViewModel: ObservableObject, TimerEngineDelegate {
             checkpoint = nil
             saveState()
         }
-        let now = Date()
+        let now = engine.liveInstant
 
         if state == .countdown {
             if engine.isReconcilingForeground || throttler.shouldUpdate(.time, now: now) {

@@ -60,3 +60,11 @@ An absent actualRestSeconds means history lacks reliable set timing. A measured 
 Keep session activation, deactivation, player creation and playback on the same serial audio queue. Timer events must return without waiting for the audio server. A blocked rest cue used to consume the entire Finish Set undo window. When checking this path, enable sound and measure from the tap itself, since UI automation can wait for the app to become idle before it starts looking for Undo.
 
 Skip cues still waiting to start after one second so delayed countdowns cannot play in a burst. Even a dropped or failed completion cue must release the session if the workout is still idle.
+
+### Live elapsed time and calendar dates
+
+TimerEngine anchors a continuous clock once per engine. Its live instants use Date arithmetic, but only differences between instants from the same engine measure elapsed time. Use the engine's live clock for visual throttling, time limits and undo deadlines. On Darwin, CLOCK_MONOTONIC advances through sleep, allowing foreground reconciliation to consume the correct deadlines.
+
+Store calendar dates for history and recovery. Use transitionForRecovery to convert a pending finish before encoding it. On relaunch, a saved calendar timestamp determines the initial age, then the live clock takes over. A backwards clock correction while terminated can restart the five-second window but cannot extend it past five seconds from recovery. A forward correction while terminated can expire it. Tests should drive the two clocks independently and reload through WorkoutStateManager.
+
+Both Get Ready states are transient. Discard them before checking stale-workout expiry. If the persistent store fails to open, gate recovery and pending writes until retry succeeds against the same store.
