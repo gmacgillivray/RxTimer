@@ -748,3 +748,46 @@ extension StateRestorationTests {
         }
     }
 }
+
+extension StateRestorationTests {
+    func testUnavailableHistoryRetryPreservesWorkouts() throws {
+        let files = FileManager.default
+        let folder = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try files.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("history.sqlite")
+        let pending = folder.appendingPathComponent("pending")
+        let state = WorkoutState(configuration: TimerConfiguration(timerType: .forTime),
+                                 state: .finished, elapsedSeconds: 45)
+        do {
+            let original = PersistenceController(storeURL: url, pendingDirectory: pending)
+            XCTAssertTrue(original.saveWorkout(state, wasCompleted: true))
+            let coordinator = original.container.persistentStoreCoordinator
+            try coordinator.remove(XCTUnwrap(coordinator.persistentStores.first))
+        }
+
+        // Stand in for an unreadable database without damaging the good fixture.
+        let backup = folder.appendingPathComponent("saved.sqlite")
+        try files.moveItem(at: url, to: backup)
+        let unreadable = Data(repeating: 0x41, count: 4096)
+        try unreadable.write(to: url)
+        let history = PersistenceController(storeURL: url, pendingDirectory: pending)
+        let coordinator = history.container.persistentStoreCoordinator
+        XCTAssertTrue(history.storeUnavailable)
+        history.retryLoadingHistory()
+        XCTAssertTrue(history.storeUnavailable)
+        XCTAssertTrue(coordinator.persistentStores.isEmpty)
+        XCTAssertEqual(try Data(contentsOf: url), unreadable)
+
+        try files.removeItem(at: url)
+        try files.moveItem(at: backup, to: url)
+        history.retryLoadingHistory()
+        history.retryLoadingHistory()
+        XCTAssertFalse(history.storeUnavailable)
+        XCTAssertEqual(coordinator.persistentStores.count, 1)
+        let workouts = history.fetchAllWorkouts()
+        XCTAssertEqual(workouts.map(\.id), [state.id])
+        XCTAssertEqual(workouts.first?.totalDurationSeconds, 45)
+        try coordinator.remove(XCTUnwrap(coordinator.persistentStores.first))
+    }
+}

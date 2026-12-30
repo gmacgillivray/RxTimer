@@ -1,6 +1,8 @@
 import CoreData
+import Combine
 
-final class PersistenceController {
+final class PersistenceController: ObservableObject {
+    @Published private(set) var storeUnavailable = false
     static let shared = PersistenceController()
     private static let model = NSManagedObjectModel.mergedModel(from: [Bundle.main])!
 
@@ -37,15 +39,28 @@ final class PersistenceController {
             container.persistentStoreDescriptions.first!.url = storeURL
         }
 
-        container.loadPersistentStores { description, error in
-            if let error = error {
-                fatalError("Core Data store failed to load: \(error.localizedDescription)")
-            }
-        }
-
         historyWriter = container.newBackgroundContext()
         container.viewContext.automaticallyMergesChangesFromParent = true
         container.viewContext.mergePolicy = NSMergeByPropertyObjectTrumpMergePolicy
+        loadHistory()
+    }
+
+    func retryLoadingHistory() {
+        guard storeUnavailable else { return }
+        loadHistory()
+    }
+
+    private func loadHistory() {
+        // A single synchronous store gates the app, including recovery and pending writes.
+        // Always retry the same URL. Never reset a failed store or substitute an empty one.
+        container.persistentStoreDescriptions.first?.shouldAddStoreAsynchronously = false
+        container.loadPersistentStores { [weak self] _, error in
+            self?.storeUnavailable = error != nil
+            if let error {
+                let failure = error as NSError
+                NSLog("History unavailable (%@, %ld)", failure.domain, failure.code)
+            }
+        }
     }
 
     // MARK: - Finalized workouts
