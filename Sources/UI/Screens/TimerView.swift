@@ -106,7 +106,7 @@ struct TimerView: View {
         }
         .task(id: roundConfirmationDeadline) {
             guard let deadline = roundConfirmationDeadline else { return }
-            let delay = max(0, deadline.timeIntervalSinceNow)
+            let delay = max(0, deadline.timeIntervalSince(viewModel.liveInstant))
             try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
             guard !Task.isCancelled, roundConfirmationDeadline == deadline else { return }
             roundConfirmationDeadline = nil
@@ -212,7 +212,7 @@ struct TimerView: View {
 
     private func undoRoundButton(expanded: Bool) -> some View {
         Button {
-            guard let deadline = roundConfirmationDeadline, deadline > Date() else { return }
+            guard let deadline = roundConfirmationDeadline, deadline > viewModel.liveInstant else { return }
             roundConfirmationDeadline = nil
             viewModel.undoLastRound()
         } label: {
@@ -560,7 +560,7 @@ struct TimerView: View {
     private var logButton: some View {
         Button {
             viewModel.completeRound()
-            roundConfirmationDeadline = Date().addingTimeInterval(5)
+            roundConfirmationDeadline = viewModel.liveInstant.addingTimeInterval(5)
         } label: {
             HStack(spacing: 8 * timerScale) {
                 Text("Log Round")

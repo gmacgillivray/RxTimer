@@ -38,14 +38,20 @@ public final class TimerEngine {
         case endedEarly
     }
     // MARK: - Properties
-    private var startWallTime: Date?
-    private var pauseWallTime: Date?
+    private var startInstant: Date?
     private var accumulated: TimeInterval = 0
     private var displayLink: CADisplayLink?
     private var displayUpdatesSuspended = false
     private(set) var isReconcilingForeground = false
     private var configuration: TimerConfiguration
+    // Live instants share a fixed origin. Only calendar dates cross the persistence boundary.
     private let now: () -> Date
+    private let wallNow: () -> Date
+    var liveInstant: Date { now() }
+
+    private func calendarDate(for instant: Date) -> Date {
+        wallNow().addingTimeInterval(instant.timeIntervalSince(now()))
+    }
     private(set) var currentInterval: Int = 1
 
     // Multi-set support
@@ -72,7 +78,7 @@ public final class TimerEngine {
 
     // An explicit finish freezes work at the tap. Confirmation and expiry share the same finalization path.
     struct ManualTransition: Codable {
-        let timestamp: TimeInterval
+        var timestamp: TimeInterval
         let elapsed: TimeInterval
         let set: Int
         let durations: [SetDuration]
@@ -91,6 +97,12 @@ public final class TimerEngine {
     }
 
     private(set) var pendingTransition: ManualTransition?
+    var transitionForRecovery: ManualTransition? {
+        guard var snapshot = pendingTransition else { return nil }
+        snapshot.timestamp = calendarDate(for: snapshot.date).timeIntervalSinceReferenceDate
+        return snapshot
+    }
+
     var undoSeconds: Int {
         guard let pendingTransition else { return 0 }
         return max(0, Int(ceil(pendingTransition.deadline.timeIntervalSince(now()))))
@@ -103,7 +115,7 @@ public final class TimerEngine {
         advance(to: timestamp)
         guard pendingTransition == nil, currentSet == set,
               state == .running || (endEntireWorkout && (state == .paused || state == .resting)) else { return false }
-        let elapsed = accumulated + (state == .running ? startWallTime.map { timestamp.timeIntervalSince($0) } ?? 0 : 0)
+        let elapsed = accumulated + (state == .running ? startInstant.map { timestamp.timeIntervalSince($0) } ?? 0 : 0)
         let transition = ManualTransition(
             timestamp: timestamp.timeIntervalSinceReferenceDate, elapsed: elapsed,
             set: set, durations: completedSetDurations, paused: state == .paused,
@@ -118,6 +130,11 @@ public final class TimerEngine {
     // Recovery starts with the pre-tap snapshot and replays the original deadline.
     func recoverTransition(_ transition: ManualTransition) {
         guard transition.set == currentSet, state == .paused else { return }
+        // Existing snapshots contain a wall date. A clock set back while terminated
+        // must not turn a five-second confirmation into an hours-long wait.
+        let age = max(0, wallNow().timeIntervalSince(transition.date))
+        var transition = transition
+        transition.timestamp = now().addingTimeInterval(-age).timeIntervalSinceReferenceDate
         isReconcilingForeground = true
         state = transition.paused ? .paused : .running
         applyTransition(transition)
@@ -130,7 +147,7 @@ public final class TimerEngine {
         pendingTransition = transition
         if transition.endsWorkout {
             accumulated = transition.elapsed
-            startWallTime = nil
+            startInstant = nil
             changeState(.paused)
             startDisplayLink()
         } else {
@@ -157,7 +174,7 @@ public final class TimerEngine {
         accumulated = previous.elapsed
         // Like active work, live rest keeps its original deadline while Undo is available.
         if let rest = previous.pausedRest, !previous.paused {
-            startWallTime = nil
+            startInstant = nil
             restAccumulated = rest
             restStartTime = previous.date
             isRestPaused = false
@@ -169,7 +186,7 @@ public final class TimerEngine {
         restStartTime = nil
         isRestPaused = previous.pausedRest != nil
         restAccumulated = previous.pausedRest ?? 0
-        startWallTime = previous.paused ? nil : previous.date
+        startInstant = previous.paused ? nil : previous.date
         currentInterval = intervalNumber(at: getElapsedForUndo(previous, at: timestamp))
         emomEmittedSeconds.removeAll()
         changeState(previous.paused ? .paused : .running)
@@ -207,7 +224,7 @@ public final class TimerEngine {
                 recordRestTime(rest)
                 isRestPaused = false
             } else {
-                delegate?.timerDidFinishManualWork(set: pending.set, elapsed: pending.elapsed, at: pending.date)
+                delegate?.timerDidFinishManualWork(set: pending.set, elapsed: pending.elapsed, at: calendarDate(for: pending.date))
                 recordCompletedSet(workingTime: pending.elapsed, restTime: 0, endedEarly: pending.early ? true : nil)
             }
             accumulated = 0
@@ -224,9 +241,23 @@ public final class TimerEngine {
         self.init(configuration: configuration, restoredState: nil)
     }
 
-    init(configuration: TimerConfiguration, restoredState: WorkoutState?, now: @escaping () -> Date = Date.init) {
+    // Deterministic callers can drive both clocks from a single source.
+    convenience init(configuration: TimerConfiguration, restoredState: WorkoutState?, now: @escaping () -> Date) {
+        self.init(configuration: configuration, restoredState: restoredState, wallNow: now,
+                  continuousSeconds: { now().timeIntervalSinceReferenceDate })
+    }
+
+    init(configuration: TimerConfiguration, restoredState: WorkoutState?,
+         wallNow: @escaping () -> Date = Date.init,
+         continuousSeconds: @escaping () -> TimeInterval = {
+             // Darwin CLOCK_MONOTONIC includes time asleep, unlike CLOCK_UPTIME_RAW.
+             Double(clock_gettime_nsec_np(CLOCK_MONOTONIC)) / 1_000_000_000
+         }) {
         self.configuration = configuration
-        self.now = now
+        self.wallNow = wallNow
+        let origin = wallNow()
+        let baseline = continuousSeconds()
+        self.now = { origin.addingTimeInterval(continuousSeconds() - baseline) }
         guard let restoredState else { return }
 
         state = .paused
@@ -282,7 +313,7 @@ public final class TimerEngine {
             countdownRemaining = countdownDuration
 
             // Start countdown instead of running
-            startWallTime = timestamp
+            startInstant = timestamp
             changeState(.countdown)
             startDisplayLink()
             delegate?.timerDidEmit(event: .countdownStart)
@@ -305,7 +336,7 @@ public final class TimerEngine {
             emomEmittedSeconds.removeAll()
         }
 
-        startWallTime = timestamp
+        startInstant = timestamp
         changeState(.running)
         startDisplayLink()
 
@@ -315,10 +346,9 @@ public final class TimerEngine {
 
     public func pause() {
         if state == .running {
-            if let startTime = startWallTime {
+            if let startTime = startInstant {
                 accumulated += now().timeIntervalSince(startTime)
             }
-            pauseWallTime = now()
             changeState(.paused)
             stopDisplayLink()
             delegate?.timerDidEmit(event: .pause)
@@ -335,7 +365,7 @@ public final class TimerEngine {
             delegate?.timerDidEmit(event: .pause)
         } else if state == .countdown {
             // Pause logic for countdown
-            if let startTime = startWallTime {
+            if let startTime = startInstant {
                 let elapsed = now().timeIntervalSince(startTime)
                 countdownRemaining = max(0, countdownDuration - elapsed)
             }
@@ -351,7 +381,7 @@ public final class TimerEngine {
             // Resume logic for countdown
             // Shift start time so that 'now - start' equals the elapsed time we had before pause
             let elapsedAlready = countdownDuration - countdownRemaining
-            startWallTime = now().addingTimeInterval(-elapsedAlready)
+            startInstant = now().addingTimeInterval(-elapsedAlready)
             
             changeState(.countdown)
             startDisplayLink()
@@ -363,8 +393,7 @@ public final class TimerEngine {
         stopDisplayLink()
         completion = nil
         changeState(.idle)
-        startWallTime = nil
-        pauseWallTime = nil
+        startInstant = nil
         restStartTime = nil
         accumulated = 0
         restAccumulated = 0
@@ -388,10 +417,10 @@ public final class TimerEngine {
             isRestPaused = false
         } else if state == .running || state == .paused {
             let timestamp = now()
-            if state == .running, let startTime = startWallTime {
+            if state == .running, let startTime = startInstant {
                 accumulated += timestamp.timeIntervalSince(startTime)
             }
-            delegate?.timerDidFinishManualWork(set: currentSet, elapsed: accumulated, at: timestamp)
+            delegate?.timerDidFinishManualWork(set: currentSet, elapsed: accumulated, at: calendarDate(for: timestamp))
         }
 
         endWorkout(.endedEarly)
@@ -406,7 +435,7 @@ public final class TimerEngine {
         currentSetWorkingTime = workingTime
         accumulated = 0
         if isManual {
-            delegate?.timerDidFinishManualWork(set: currentSet, elapsed: workingTime, at: timestamp)
+            delegate?.timerDidFinishManualWork(set: currentSet, elapsed: workingTime, at: calendarDate(for: timestamp))
             delegate?.timerDidEmit(event: .setComplete)
         }
 
@@ -429,7 +458,7 @@ public final class TimerEngine {
     public func skipCountdown() {
         guard state == .countdown || state == .countdownPaused else { return }
         stopDisplayLink()
-        startWallTime = now()
+        startInstant = now()
         accumulated = 0
         changeState(.running)
         delegate?.timerDidEmit(event: .start)
@@ -447,7 +476,7 @@ public final class TimerEngine {
         if completion == .completed {
             return completedSetDurations.last?.workingTime ?? 0
         }
-        guard state == .running, let startTime = startWallTime else {
+        guard state == .running, let startTime = startInstant else {
             return accumulated
         }
         return accumulated + now().timeIntervalSince(startTime)
@@ -484,7 +513,7 @@ public final class TimerEngine {
             currentSet += 1
             restAccumulated = 0
             emomEmittedSeconds.removeAll()
-            startWallTime = timestamp
+            startInstant = timestamp
             changeState(.running)
             delegate?.timerDidEmit(event: .setStart)
             startDisplayLink()
@@ -599,7 +628,7 @@ public final class TimerEngine {
     }
 
     private func handleCountdownTick(at timestamp: Date) {
-        guard let startTime = startWallTime else { return }
+        guard let startTime = startInstant else { return }
 
         let elapsed = timestamp.timeIntervalSince(startTime)
         let remaining = max(0, countdownDuration - elapsed)
@@ -619,7 +648,7 @@ public final class TimerEngine {
 
         // When countdown finishes, transition to running
         if remaining <= 0 {
-            startWallTime = isReconcilingForeground ? startTime.addingTimeInterval(countdownDuration) : timestamp
+            startInstant = isReconcilingForeground ? startTime.addingTimeInterval(countdownDuration) : timestamp
             accumulated = 0
             changeState(.running)
             delegate?.timerDidEmit(event: .start)
@@ -627,7 +656,7 @@ public final class TimerEngine {
     }
 
     private func handleRunningTick(at timestamp: Date) {
-        guard let startTime = startWallTime else { return }
+        guard let startTime = startInstant else { return }
 
         let elapsed = accumulated + timestamp.timeIntervalSince(startTime)
         let remaining = calculateRemaining(elapsed: elapsed)

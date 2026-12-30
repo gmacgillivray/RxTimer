@@ -791,3 +791,92 @@ extension StateRestorationTests {
         try coordinator.remove(XCTUnwrap(coordinator.persistentStores.first))
     }
 }
+
+extension StateRestorationTests {
+    func testWallClockChangesDoNotMoveLiveDeadlines() throws {
+        var wall = Date()
+        var seconds: TimeInterval = 0
+        let config = TimerConfiguration(timerType: .forTime, numSets: 2, restDurationSeconds: 10)
+        let engine = TimerEngine(configuration: config, restoredState: nil,
+                                 wallNow: { wall }, continuousSeconds: { seconds })
+        let store = PersistenceController(inMemory: true)
+        let vm = TimerViewModel(configuration: config, stateManager: stateManager, persistence: store, engine: engine)
+        defer { vm.resetTapped() }
+        vm.startTapped()
+        seconds = 4
+        wall.addTimeInterval(3600)
+        engine.tick()
+        XCTAssertEqual(vm.state, .countdown)
+        XCTAssertEqual(vm.countdownText, "6")
+        vm.skipCountdown()
+        seconds = 14
+        wall.addTimeInterval(-7200)
+        engine.tick()
+        XCTAssertEqual(vm.timeText, "00:10")
+        XCTAssertEqual(engine.getCurrentElapsed(), 10)
+        vm.pauseTapped()
+        seconds += 6
+        vm.resumeTapped()
+        seconds += 5
+        vm.requestManualFinish()
+        XCTAssertEqual(vm.state, .resting)
+        engine.suspendDisplayUpdates()
+        wall.addTimeInterval(10000)
+        seconds += 8
+        engine.reconcileForeground()
+        XCTAssertEqual(vm.restTimeText, "00:02")
+        seconds += 2
+        engine.tick()
+        XCTAssertEqual(vm.currentSet, 2)
+        seconds += 7
+        vm.requestManualFinish()
+        wall.addTimeInterval(-20000)
+        seconds += 0.5
+        vm.confirmWorkout()
+        XCTAssertNil(vm.result)
+        seconds += 4.5
+        engine.tick()
+        engine.tick()
+        let result = try XCTUnwrap(vm.result)
+        XCTAssertEqual(result.duration, 32)
+        XCTAssertEqual(result.setDurations.map(\.workingTime), [15, 7])
+        XCTAssertEqual(result.setDurations.map(\.restTime), [10, 0])
+        XCTAssertEqual(store.fetchAllWorkouts().map(\.id), [result.id])
+    }
+}
+
+extension StateRestorationTests {
+    func testFinishRecoveryUsesWallDateThenResumesContinuousTime() throws {
+        var wall = Date()
+        var seconds: TimeInterval = 100
+        let config = TimerConfiguration(timerType: .forTime)
+        let store = PersistenceController(inMemory: true)
+        func makeEngine(_ snapshot: WorkoutState?) -> TimerEngine {
+            TimerEngine(configuration: config, restoredState: snapshot,
+                        wallNow: { wall }, continuousSeconds: { seconds })
+        }
+        let engine = makeEngine(nil)
+        let first = TimerViewModel(configuration: config, stateManager: stateManager, persistence: store, engine: engine)
+        defer { first.resetTapped() }
+        first.startTapped()
+        first.skipCountdown()
+        seconds += 12
+        wall.addTimeInterval(3600)
+        first.requestManualFinish()
+        engine.suspendDisplayUpdates()
+        let saved = try XCTUnwrap(stateManager.loadState())
+        XCTAssertEqual(saved.manualTransition?.date, wall)
+        wall.addTimeInterval(2)
+        seconds = 0
+        let recovered = makeEngine(saved)
+        let vm = TimerViewModel(configuration: config, restoredState: saved,
+                                stateManager: stateManager, persistence: store, engine: recovered)
+        defer { vm.resetTapped() }
+        XCTAssertEqual(vm.undoSeconds, 3)
+        wall.addTimeInterval(-3600)
+        seconds = 3
+        recovered.tick()
+        XCTAssertEqual(vm.result?.duration, 12)
+        XCTAssertEqual(store.fetchAllWorkouts().map(\.id), [saved.id])
+    }
+}
